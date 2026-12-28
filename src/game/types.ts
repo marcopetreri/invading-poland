@@ -81,6 +81,7 @@ export interface PlayerView {
   isJudge: boolean
   /** Manca ancora la sua risposta in questo turno. */
   isWaiting: boolean
+  hasPlayed: boolean
 }
 
 /** Quello che un giocatore può vedere, e che riceve da chi ospita. */

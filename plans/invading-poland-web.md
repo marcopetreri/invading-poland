@@ -93,7 +93,7 @@ Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personal
 
 Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `zxing-wasm` (li legge). WebRTC è quello nativo del browser.
 
-1. **POC del collegamento** (`poc/`), prima di tutto il resto. **Fatta.**
+1. **POC del collegamento**, prima di tutto il resto. **Fatta**, poi sostituita dal gioco, che ne riusa il codice.
    - Una pagina senza gioco: due telefoni si collegano faccia a faccia e si scambiano un messaggio. Mostra tempi ed errori.
    - Ha una PR separata, dopo l'unione di quella del piano. Va online su GitHub Pages quando la unisci a `main`.
    - **Esito della prima prova:** il faccia a faccia è macchinoso, fino a 80 secondi. Funziona tra due iPhone con Safari; con Android serve il permesso "Dispositivi nelle vicinanze".
@@ -108,14 +108,16 @@ Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `zxing-wasm` (li l
    - Funzione pura `reduce(state, action)`, con casualità iniettata per i test e nessuna dipendenza da rete o interfaccia.
    - `viewFor(state, playerId)` è l'unico punto che decide cosa vede ciascun giocatore.
    - Ogni giocatore ha un numero pubblico e un identificativo segreto, noto solo a lui e all'host: serve a rientrare senza che altri possano prendere il suo posto.
-4. **Rete** (`src/net/signal.ts`, `scanner.ts`, `host.ts`, `client.ts`)
+4. **Rete** (`src/net/`)
+   - `pairing.ts` collega due telefoni, `link.ts` tiene il collegamento, `host.ts` e `client.ts` portano le mosse da una parte e le viste dall'altra.
+   - Il QR di chi ospita dice anche come rispondere, quindi i due telefoni si collegano anche se è scelto un modo diverso.
    - `signal.ts` riduce i dati di connessione al minimo per il QR e li ricostruisce, senza alterare quelli generati dal browser: Chrome sta bloccando queste modifiche.
    - `scanner.ts` gestisce fotocamera frontale o posteriore e lettura dei QR.
    - Un identificativo salvato nel telefono permette di rientrare con le proprie carte. L'host convalida ogni mossa.
 5. **Interfaccia** (`src/ui/`): Home, Permessi, Lobby, Collegamento, Tavolo, Classifica finale. In italiano, pensata per il telefono, con indicatore di connessione.
 6. **Documentazione**: `README.md` con avvio, pubblicazione e limiti del collegamento; `CREDITS.md` con attribuzione e licenza delle carte, visibile anche nell'app.
 
-**Nome e licenza:** le carte sono CC BY-NC-SA, quindi il gioco deve restare non commerciale. "Invading Poland" è il nome di un'app esistente: essendo il sito pubblico, conviene valutare un altro nome prima della v1. Non blocca la POC.
+**Nome e licenza:** le carte sono CC BY-NC-SA, quindi il gioco deve restare non commerciale. Il nome resta "Invading Poland", per scelta, anche se è quello di un'app esistente.
 
 Lo sviluppo parte solo dopo l'accordo sul piano.
 

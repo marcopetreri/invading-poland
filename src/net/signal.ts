@@ -2,11 +2,14 @@
 // I valori generati dal browser (credenziali ICE, impronta DTLS) non vengono mai modificati.
 
 export type Kind = 'offer' | 'answer'
+/** Come chi ospita vuole ricevere la risposta: da un secondo QR o dai fischi. */
+export type Reply = 'qr' | 'whistle'
 
 export interface Signal {
   kind: Kind
   /** Identifica l'offerta: la risposta lo ripete, così l'host scarta quelle vecchie. */
   session: string
+  reply: Reply
   description: RTCSessionDescriptionInit
   addresses: AddressKind[]
 }
@@ -18,7 +21,13 @@ interface Address {
   port: number
 }
 
-const VERSION = 2
+const VERSION = 3
+/** Nel primo byte, dopo la versione. */
+const HEADERS: { kind: Kind; reply: Reply }[] = [
+  { kind: 'offer', reply: 'qr' },
+  { kind: 'offer', reply: 'whistle' },
+  { kind: 'answer', reply: 'qr' },
+]
 const SESSION_BYTES = 2
 const MAX_ADDRESSES = 3
 const SIZE: Record<AddressKind, number> = { ipv4: 4, ipv6: 16, mdns: 16 }
@@ -83,14 +92,14 @@ function packCredentials(ufrag: string, pwd: string): number[] {
   return [ufrag.length, ...text.encode(ufrag), pwd.length, ...text.encode(pwd)]
 }
 
-export function encode(description: RTCSessionDescription, session: string): { bytes: number[]; addresses: AddressKind[] } {
+export function encode(description: RTCSessionDescription, session: string, reply: Reply): { bytes: number[]; addresses: AddressKind[] } {
   const { sdp } = description
   const kind = description.type as Kind
   const fingerprint = unhex(field(sdp, /^a=fingerprint:sha-256 (\S+)/im).replaceAll(':', ''))
   const addresses = localAddresses(sdp)
   if (kind === 'offer' && addresses.length === 0) throw new Error('Il telefono non ha indirizzi di rete utilizzabili')
   const bytes = [
-    VERSION * 16 + (kind === 'offer' ? 0 : 1),
+    VERSION * 16 + HEADERS.findIndex(h => h.kind === kind && (kind === 'answer' || h.reply === reply)),
     ...(kind === 'answer' ? unhex(session) : []), // nell'offerta si ricava dall'impronta
     ...fingerprint,
     ...packCredentials(field(sdp, /^a=ice-ufrag:(\S+)/m), field(sdp, /^a=ice-pwd:(\S+)/m)),
@@ -110,8 +119,9 @@ export function shorten(answer: number[]): number[] | null {
 
 /** Restituisce null se i dati non sono un codice di questo gioco. */
 export function decode(bytes: number[] | null): Signal | null {
-  if (!bytes?.length || bytes[0] >> 4 !== VERSION || (bytes[0] & 15) > 1) return null
-  const kind: Kind = (bytes[0] & 15) === 0 ? 'offer' : 'answer'
+  const header = bytes?.length && bytes[0] >> 4 === VERSION && HEADERS[bytes[0] & 15]
+  if (!bytes || !header) return null
+  const { kind, reply } = header
   let at = 1
   const take = (n: number) => {
     if (at + n > bytes.length) throw new RangeError()
@@ -138,6 +148,7 @@ export function decode(bytes: number[] | null): Signal | null {
     const sdp = buildSdp(kind, ufrag, pwd, fingerprint, lines)
     return {
       kind,
+      reply,
       session: kind === 'offer' ? hex(fingerprint.slice(0, SESSION_BYTES)) : answered,
       description: { type: kind, sdp },
       addresses: addresses.map(a => a.kind),

@@ -1,25 +1,32 @@
-import { decode, encode, sessionOf, type Signal } from './signal'
+import { decode, encode, sessionOf, type Reply, type Signal } from './signal'
+import { log } from './log'
 
 const GATHER_MS = 2500
 const BEAT_MS = 1000
 const SILENCE_MS = 4000
 
-type Message = { type: 'beat' | 'echo'; at: number } | { type: 'ping' }
+type Message = { type: 'beat' | 'echo'; at: number } | { type: 'data'; data: unknown }
 
 export interface LinkEvents {
-  open(): void
-  /** Risposta dell'altro telefono al battito, con il tempo di andata e ritorno. */
-  beat(ms: number): void
-  /** L'altra persona ha toccato "Manda un ping". */
-  ping(): void
+  open?(): void
+  /** Dati dall'altro telefono: vanno controllati prima di usarli. */
+  message?(data: unknown): void
   /** true quando l'altro non risponde più, false quando torna. */
-  silent(isSilent: boolean): void
-  failed(): void
-  log(text: string): void
+  silent?(isSilent: boolean): void
+  /** Il collegamento è finito e va rifatto da capo. */
+  failed?(): void
+}
+
+/** Quello che serve al gioco di un collegamento. */
+export interface Connection {
+  /** Cambia padrone: prima chi collega i telefoni, poi la partita. */
+  events: LinkEvents
+  send(data: unknown): void
+  close(): void
 }
 
 /** Collegamento diretto tra due telefoni, senza server STUN o TURN. */
-export class Link {
+export class Link implements Connection {
   code: number[] = []
   session = ''
   isOpen = false
@@ -30,22 +37,22 @@ export class Link {
   private isSilent = false
   private ended = false
 
-  private constructor(private readonly events: LinkEvents) {
-    this.pc.addEventListener('iceconnectionstatechange', () => events.log(`Rete: ${this.pc.iceConnectionState}`))
+  private constructor(public events: LinkEvents, private readonly reply: Reply) {
+    this.pc.addEventListener('iceconnectionstatechange', () => log(`Rete: ${this.pc.iceConnectionState}`))
     this.pc.addEventListener('connectionstatechange', () => {
       if (this.pc.connectionState === 'failed') this.fail()
     })
   }
 
-  static async host(events: LinkEvents): Promise<Link> {
-    const link = new Link(events)
+  static async host(events: LinkEvents, reply: Reply): Promise<Link> {
+    const link = new Link(events, reply)
     link.use(link.pc.createDataChannel('gioco'))
     await link.describe()
     return link
   }
 
   static async guest(offer: Signal, events: LinkEvents): Promise<Link> {
-    const link = new Link(events)
+    const link = new Link(events, offer.reply)
     link.session = offer.session
     link.pc.addEventListener('datachannel', e => link.use(e.channel))
     await link.pc.setRemoteDescription(offer.description)
@@ -62,8 +69,8 @@ export class Link {
     return true
   }
 
-  ping() {
-    this.send({ type: 'ping' })
+  send(data: unknown) {
+    this.post({ type: 'data', data })
   }
 
   close() {
@@ -77,9 +84,9 @@ export class Link {
     await this.gathered()
     const local = this.pc.localDescription!
     this.session ||= sessionOf(local.sdp)
-    const { bytes, addresses } = encode(local, this.session)
+    const { bytes, addresses } = encode(local, this.session, this.reply)
     this.code = bytes
-    this.events.log(`Codice pronto: ${bytes.length} byte, indirizzi: ${addresses.join(', ') || 'nessuno'}`)
+    log(`Codice pronto: ${bytes.length} byte, indirizzi: ${addresses.join(', ') || 'nessuno'}`)
   }
 
   private gathered(): Promise<void> {
@@ -96,42 +103,47 @@ export class Link {
     channel.addEventListener('open', () => {
       this.isOpen = true
       this.lastEcho = performance.now()
-      this.events.open()
+      this.events.open?.()
       this.beat()
       this.timer = window.setInterval(() => this.beat(), BEAT_MS)
     })
     channel.addEventListener('close', () => this.fail())
-    channel.addEventListener('message', e => this.receive(JSON.parse(e.data)))
+    channel.addEventListener('message', e => this.receive(e.data))
   }
 
-  private receive(message: Message) {
-    if (message.type === 'beat') this.send({ type: 'echo', at: message.at })
-    if (message.type === 'ping') this.events.ping()
-    if (message.type === 'echo') {
+  private receive(text: string) {
+    let message: Message | null
+    try {
+      message = JSON.parse(text)
+    } catch {
+      return
+    }
+    if (message?.type === 'beat') this.post({ type: 'echo', at: message.at })
+    if (message?.type === 'data') this.events.message?.(message.data)
+    if (message?.type === 'echo') {
       this.lastEcho = performance.now()
       this.setSilent(false)
-      this.events.beat(this.lastEcho - message.at)
     }
   }
 
   private beat() {
     if (performance.now() - this.lastEcho > SILENCE_MS) this.setSilent(true)
-    this.send({ type: 'beat', at: performance.now() })
+    this.post({ type: 'beat', at: performance.now() })
   }
 
   private setSilent(value: boolean) {
     if (value === this.isSilent) return
     this.isSilent = value
-    this.events.silent(value)
+    this.events.silent?.(value)
   }
 
-  private send(message: Message) {
+  private post(message: Message) {
     if (this.channel?.readyState === 'open') this.channel.send(JSON.stringify(message))
   }
 
   private fail() {
     if (this.ended) return
     this.close()
-    this.events.failed()
+    this.events.failed?.()
   }
 }
