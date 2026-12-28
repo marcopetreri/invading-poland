@@ -86,6 +86,52 @@ Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personal
 
 ## Previsto per la v2
 
+I punti da 1 a 7 si definiscono insieme, uno alla volta e in quest'ordine. Il codice di un punto parte solo quando non ha più domande aperte.
+
+### 1. Il vincitore diventa giudice
+
+**Deciso:** chi vince un turno è il giudice di quello dopo. Sostituisce la rotazione della v1.
+
+**Da definire:** chi giudica dopo un turno annullato o se il vincitore non è collegato; chi fa partire il turno successivo; chi è il primo giudice quando si gioca ancora.
+
+### 2. Il giudice rivela le carte
+
+**Deciso:** le risposte arrivano coperte e il giudice le scopre per leggerle, così c'è più suspense.
+
+**Da definire:** se si scoprono una alla volta; cosa vedono gli altri telefoni; come si scoprono le risposte da due o più carte; se si può scegliere prima di averle scoperte tutte.
+
+### 3. Animazioni e transizioni
+
+**Deciso:** poche e semplici, per far capire meglio cosa succede sullo schermo.
+
+**Da definire:** quali momenti animare, durata, comportamento con "Riduci movimento" attivo sul telefono.
+
+### 4. Giudice più in risalto
+
+**Deciso:** deve essere subito chiaro chi è il giudice.
+
+**Da definire:** come mostrarlo sul telefono del giudice e su quelli degli altri.
+
+### 5. Collegamento: QR e fischi come metodo principale
+
+**Deciso:** "QR e fischi" è il metodo predefinito. "Faccia a faccia" resta solo come riserva, che attiva l'utente. La pagina suggerisce di usarlo se la stanza è rumorosa o se non si può alzare il volume.
+
+**Da definire:** dove e quando compare il suggerimento; cosa succede se lo attiva uno solo dei due telefoni.
+
+### 6. Icone
+
+**Deciso:** icone per risparmiare spazio, dove è possibile e dove ha senso, senza esagerare.
+
+**Da definire:** quali testi diventano icone, quali hanno icona e testo, quali restano solo testo.
+
+### 7. Carta nera animata nella schermata iniziale
+
+**Deciso:** ogni 10 secondi la carta mostra una frase e una risposta prese a caso, con animazioni accattivanti ma non complicate.
+
+**Da definire:** come entrano frase e risposta; come trattare le frasi lunghe e quelle da due o più risposte.
+
+### Già in lista
+
 - **Suono di collegamento:** fischi più belli e più corti.
 - **Passaggio volontario dell'host:** prima di uscire, l'host tocca "Passa la partita" e la invia a un altro giocatore, che diventa il nuovo host. Tutti ripetono il gesto con lui.
 
