@@ -25,7 +25,13 @@ WebRTC richiede uno scambio in due direzioni, che si riduce a **un solo gesto, "
 
 **Da dimostrare con la POC:** lettura con le fotocamere frontali, funzionamento su iPhone e Android, collegamento su un vero Wi-Fi.
 
-**Hosting consigliato: Cloudflare Pages.** Servono solo file statici. GitHub Pages gratuito richiede un repository pubblico, e questo è privato. Il collegamento al tuo account lo fai tu, alla fine.
+## Pubblicazione
+
+**GitHub Pages**, su `https://marcopetreri.github.io/invading-poland/`. È gratuito perché il repository è pubblico, è in HTTPS (necessario per la fotocamera) e non richiede altri account. I giocatori non devono registrarsi.
+
+- Un workflow (`.github/workflows/pages.yml`) pubblica il sito a ogni aggiornamento di `main`.
+- Pages va attivato una volta sola: *Settings → Pages → Source: GitHub Actions*. Lo fai tu.
+- Codice, carte e sito sono visibili a tutti.
 
 ## Come funziona
 
@@ -34,7 +40,8 @@ WebRTC richiede uno scambio in due direzioni, che si riduce a **un solo gesto, "
 - L'host manda a ciascuno solo ciò che può vedere: la propria mano, e le risposte senza autore fino alla scelta del giudice.
 
 **Limiti accettati**
-- Se l'host ricarica la pagina, la partita riprende da dov'era perché è salvata nel suo browser, ma **tutti devono ripetere il gesto**. Può succedere anche se blocca il telefono, cambia app o riceve una chiamata.
+- Se l'host ricarica o riapre la pagina, la partita riprende da dov'era perché è salvata nel suo browser, ma **tutti devono ripetere il gesto**. Può succedere anche se blocca il telefono, cambia app o riceve una chiamata.
+- Se l'host abbandona del tutto, la partita finisce (vedi v2).
 - Se cade un solo giocatore, ripete il gesto solo lui.
 - Lo schermo resta acceso durante la partita, dove il browser lo permette, per ridurre le cadute.
 - Alcune reti Wi-Fi per ospiti impediscono ai dispositivi di vedersi: lì il gioco non funziona.
@@ -42,14 +49,18 @@ WebRTC richiede uno scambio in due direzioni, che si riduce a **un solo gesto, "
 
 ## Regole della v1
 
-- 3-10 giocatori, 10 carte in mano, vittoria a 7 punti (modificabile dall'host).
+- 3-10 giocatori (consigliati 4-8), 10 carte in mano, vittoria a 7 punti (modificabile dall'host).
 - Turno: carta nera → tutti tranne il giudice rispondono → il giudice sceglie → punto → si ripescano le carte → il giudice passa al successivo.
 - Carte nere con più spazi: si giocano più carte, in ordine.
 - Mazzo finito: si rimescolano gli scarti.
 - Chi si disconnette ripete il gesto e rientra con la stessa mano e gli stessi punti. L'host può saltare un assente o rimuovere un giocatore; se manca il giudice, il turno si annulla e le carte tornano in mano.
 - Chi entra a partita iniziata gioca dal turno successivo.
 
-Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personalizzate, passaggio automatico dell'host.
+Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personalizzate, passaggio dell'host.
+
+## Previsto per la v2
+
+- **Passaggio volontario dell'host:** prima di uscire, l'host tocca "Passa la partita" e la invia a un altro giocatore, che diventa il nuovo host. Tutti ripetono il gesto con lui.
 
 ## Implementazione
 
@@ -57,7 +68,7 @@ Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `jsqr` (li legge).
 
 1. **POC del collegamento** (`poc/`), prima di tutto il resto
    - Una pagina senza gioco: due telefoni si collegano faccia a faccia e si scambiano un messaggio. Mostra tempi ed errori.
-   - Va aperta in HTTPS, altrimenti il browser non concede la fotocamera. Come pubblicarla lo decidiamo prima di iniziare.
+   - Ha una PR separata, dopo l'unione di quella del piano. Va online su GitHub Pages quando la unisci a `main`.
    - **Ci fermiamo qui e decidiamo insieme:** se il gesto funziona si prosegue, altrimenti si passa alla riserva o si rivede il collegamento.
 2. **Carte** (`scripts/import-cards.ts` → `src/data/cards.it.json`)
    - Collego in sola lettura `TakFog/json-against-humanity-ita` e **controllo licenza e formato prima di usarlo**. La licenza sembra CC BY-NC-SA, ma non l'ho ancora confermata. Se non lo è, mi fermo e te lo dico.
@@ -72,9 +83,9 @@ Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `jsqr` (li legge).
 5. **Interfaccia** (`src/ui/`): Home, Lobby, Faccia a faccia, Tavolo, Classifica finale. In italiano, pensata per il telefono, con indicatore di connessione.
 6. **Documentazione**: `README.md` con avvio, pubblicazione e limiti del collegamento; `CREDITS.md` con attribuzione e licenza delle carte, visibile anche nell'app.
 
-**Nome e licenza:** se le carte sono CC BY-NC-SA, il gioco deve restare non commerciale. "Invading Poland" è il nome di un'app esistente: va bene tra amici, ma da cambiare se vorrai diffonderlo.
+**Nome e licenza:** se le carte sono CC BY-NC-SA, il gioco deve restare non commerciale. "Invading Poland" è il nome di un'app esistente: essendo il sito pubblico, conviene valutare un altro nome prima della v1. Non blocca la POC.
 
-Lo sviluppo parte solo dopo l'accordo sul piano, sul branch `claude/keen-carson-yagu1a`.
+Lo sviluppo parte solo dopo l'accordo sul piano.
 
 ## Verifica
 
@@ -82,4 +93,4 @@ Lo sviluppo parte solo dopo l'accordo sul piano, sul branch `claude/keen-carson-
 - **Segretezza (Vitest):** `viewFor` non espone mai mani altrui, mazzo o autori delle risposte prima della scelta.
 - **Partita simulata (Playwright):** 3 browser isolati giocano fino alla vittoria passandosi i dati dei QR, con ricarica della pagina di un giocatore e dell'host. Controllo gli screenshot in formato telefono.
 - **Build:** `npm run build` e controllo dei tipi senza errori.
-- **Da provare insieme a te:** POC e poi partita completa su telefoni veri, almeno un iPhone e un Android, sullo stesso Wi-Fi. Questo ambiente non può simularlo.
+- **Da provare insieme a te:** POC e poi partita completa su telefoni veri, almeno un iPhone e un Android, sullo stesso Wi-Fi. Controlliamo anche che il telefono dell'host regga 9 collegamenti. Questo ambiente non può simularlo.
