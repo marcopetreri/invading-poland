@@ -10,6 +10,18 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -31,7 +43,7 @@ jobs:
   # Solo da main: le pull request verificano la build senza pubblicare.
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -2,6 +2,17 @@
 
 Versione web, giocabile tra amici nella stessa stanza, di un gioco di carte in italiano ispirato a Cards Against Humanity. Il piano è in [`plans/invading-poland-web.md`](plans/invading-poland-web.md).
 
+## Gioco
+
+In costruzione: per ora ci sono le carte (`src/data/`) e le regole (`src/game/`). Per provarle sul computer (Node 22 o successivo):
+
+```sh
+npm install
+npm test
+```
+
+Le carte hanno una licenza propria, CC BY-NC-SA 2.0 IT: autori e modifiche sono in [`CREDITS.md`](CREDITS.md).
+
 ## Prova di collegamento
 
 In `poc/` c'è una pagina che collega i telefoni tra loro senza server, senza ancora il gioco. A ogni aggiornamento di `main` viene pubblicata su <https://marcopetreri.github.io/invading-poland/>.
