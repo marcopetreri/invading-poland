@@ -43,6 +43,8 @@ export interface Row {
   why: string
   /** Dove si riattiva, se la richiesta non compare o è stata negata. */
   path: string
+  /** Il telefono non lo richiede alle pagine web: non c'è niente da chiedere. */
+  automatic?: boolean
 }
 
 export function rows(): Row[] {
@@ -62,8 +64,15 @@ export function rows(): Row[] {
       why: `${why} Serve da Android 17. Prima può chiederlo ${browser}, poi Android: consenti entrambi.`,
       path: inSettings('Dispositivi nelle vicinanze'),
     })
-  if (os === 'ios' && browser !== 'Safari')
-    list.push({ need: 'local', title: 'Rete locale', why, path: inSettings('Rete locale') })
+  // Apple, TN3179: il traffico di Safari e delle pagine web negli altri browser non richiede questo permesso.
+  if (os === 'ios')
+    list.push({
+      need: 'local',
+      title: 'Rete locale (dispositivi vicini)',
+      why: 'Per raggiungere l’altro telefono. Su iPhone le pagine web possono già farlo, quindi iOS non mostra nessuna richiesta.',
+      path: `Se il collegamento fallisce: Impostazioni → Privacy e sicurezza → Rete locale. Se ${browser} è nell’elenco, attivalo.`,
+      automatic: true,
+    })
   return list
 }
 
@@ -88,7 +97,7 @@ async function contactRouter() {
   const nets = own ? [own.replace(/\d+$/, '')] : ['192.168.1.', '192.168.0.']
   const routers = nets.flatMap(net => [`${net}1`, `${net}254`])
   const stop = new AbortController()
-  const fetches = os === 'ios' ? [] : routers.map(ip =>
+  const fetches = routers.map(ip =>
     fetch(`http://${ip}/`, { mode: 'no-cors', cache: 'no-store', signal: stop.signal, targetAddressSpace: 'local' } as RequestInit).catch(() => {}),
   )
   await Promise.all([...routers.map(knock), waitForChoice(Promise.all(fetches))])
@@ -122,7 +131,7 @@ async function ownAddress(): Promise<string | null> {
   }
 }
 
-/** Manda qualche pacchetto WebRTC: su iPhone è l'unico modo per far comparire la richiesta di iOS. */
+/** Manda qualche pacchetto WebRTC, lo stesso traffico che userà il gioco. */
 async function knock(ip: string) {
   const pc = new RTCPeerConnection({ iceServers: [] })
   try {

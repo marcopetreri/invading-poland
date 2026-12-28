@@ -3,7 +3,7 @@ import { Link, type LinkEvents } from './link'
 import { Scanner } from './scanner'
 import * as permissions from './permissions'
 import { decode, fromBase45, toBase45 } from './signal'
-import { beep, Listener, Speaker, unlockAudio } from './sound'
+import { beep, Listener, Speaker, unlockAudio, type Style } from './sound'
 
 const REACH_MS = 15_000
 const TIP_MS = 12_000
@@ -257,7 +257,9 @@ function sing(code: number[]) {
   speaker?.stop()
   speaker = new Speaker()
   speaker
-    .play(code, (count, duration) => log(`Suono ${count}, dura ${duration.toFixed(1).replace('.', ',')} s`))
+    .play(code, document.querySelector<HTMLInputElement>('[name=style]:checked')!.value as Style, (count, duration, protocol) =>
+      log(`Suono ${count} (${protocol}), dura ${duration.toFixed(1).replace('.', ',')} s`),
+    )
     .catch(error => log(`Suono non riuscito: ${error}`))
 }
 
@@ -349,7 +351,7 @@ const STATES: Record<permissions.State, string> = {
 
 /** La prima volta mostra i permessi, sui telefoni dove quello per la rete locale va dato a parte. */
 async function prepare(newRole: Role) {
-  const local = permissions.rows().some(row => row.need === 'local')
+  const local = permissions.rows().some(row => row.need === 'local' && !row.automatic)
   const state = local ? await permissions.stateOf('local') : 'granted'
   if (!local || (localStorage.getItem(SEEN) && state !== 'denied')) return begin(newRole)
   await showPermissions(
@@ -377,8 +379,14 @@ async function showPermissions(title: string, text: string, action: string, proc
     const button = item.querySelector<HTMLButtonElement>('.ask')!
     part('.title').textContent = row.title
     part('.why').textContent = row.why
-    part('.path').textContent = `Se è negato o la richiesta non compare: ${row.path}`
+    part('.path').textContent = row.automatic ? row.path : `Se è negato o la richiesta non compare: ${row.path}`
+    button.hidden = !!row.automatic
     const refresh = async () => {
+      if (row.automatic) {
+        part('.badge').textContent = 'Non va chiesto'
+        part('.badge').className = 'badge granted'
+        return 'granted'
+      }
       const state = await permissions.stateOf(row.need)
       // Per la rete locale il browser conosce solo la propria scelta, non quella di Android o iOS.
       const partial = row.need === 'local' && state === 'granted'
