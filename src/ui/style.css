@@ -1,0 +1,179 @@
+:root {
+  color-scheme: light;
+  --red: #d4213d;
+  --ink: #111;
+  --paper: #fff;
+  --shade: rgb(17 17 17 / 0.22);
+  --ok: #35d07f;
+  font: 500 16px/1.35 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+/* Trascinare verso il basso non deve ricaricare la pagina: chiuderebbe i collegamenti. */
+html, body { overscroll-behavior: none; }
+body { margin: 0; background: var(--red); color: var(--paper); }
+button, input { font: inherit; color: inherit; touch-action: manipulation; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 30rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+}
+/* Carta nera e pulsante sempre in vista, scorre solo quello che sta in mezzo. */
+.screen.fixed { height: 100dvh; }
+.screen > * { flex-shrink: 0; margin: 0; }
+.grow { flex: 1 0 0; }
+h1, .title { font-size: 1.9rem; line-height: 1.05; font-weight: 900; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.title { font-size: 2.6rem; }
+h2 { font-size: 1.4rem; line-height: 1.1; font-weight: 900; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+h2.minor { font-size: 1.1rem; font-weight: 800; }
+.small { font-size: 0.94rem; }
+
+.button {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.75rem 1.1rem;
+  border: 2px solid transparent;
+  border-radius: 0.9rem;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.button.ink { background: var(--ink); color: var(--paper); }
+.button.paper { background: var(--paper); color: var(--ink); }
+.button.line { background: transparent; border-color: currentColor; }
+.button.danger { background: transparent; border-color: #b0142c; color: #b0142c; }
+.button.plain { min-height: 3rem; background: transparent; font-weight: 700; font-size: 1rem; }
+.button:active { transform: scale(0.98); }
+.button:disabled { background: var(--shade); color: rgb(255 255 255 / 0.85); cursor: default; transform: none; }
+
+.black {
+  max-height: 42dvh;
+  overflow-y: auto;
+  padding: 1.25rem;
+  border-radius: 1.1rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1.35rem;
+  line-height: 1.22;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.black u { text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.blank { display: inline-block; width: 6.5rem; max-width: 100%; border-bottom: 2px solid; margin: 0 0.15rem; }
+
+.white {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  font-weight: 700;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.white[aria-pressed='true'] { box-shadow: 0 0 0 4px var(--ink); }
+.white b { position: absolute; right: -0.5rem; top: -0.5rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--ink); color: var(--paper); }
+.white span + span { padding-top: 0.6rem; border-top: 2px solid #ddd; }
+.hand, .answers { flex: 1 1 0 !important; min-height: 8rem; overflow-y: auto; margin: -0.6rem -1.25rem 0 !important; padding: 0.6rem 1.25rem; display: grid; grid-auto-rows: max-content; gap: 0.75rem; align-content: start; }
+.hand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hand .white { min-height: 7.75rem; }
+.answers .white { min-height: 5rem; padding: 1rem 1.1rem; justify-content: center; font-size: 1.18rem; }
+
+.bar { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+.bar h1 { font-size: 1.06rem; font-weight: 800; letter-spacing: 0; white-space: nowrap; }
+.bar p { flex: 1; margin: 0; text-align: right; font-size: 0.94rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar button { min-height: 2.75rem; padding: 0 0.9rem; border: 2px solid; border-radius: 0.75rem; background: transparent; font-weight: 700; }
+
+.list, .ranking, .credits { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.25rem; padding: 0.5rem 1rem; border: 0; border-radius: 0.75rem; background: var(--shade); text-align: left; }
+.row-name { display: grid; font-size: 1.12rem; font-weight: 700; overflow-wrap: anywhere; }
+.row-name small { font-size: 0.88rem; font-weight: 500; }
+.row-answer { overflow-wrap: anywhere; }
+.row-status { flex-shrink: 0; max-width: 50%; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.scores { font-weight: 700; }
+
+.home h1 { font-size: 3.1rem; }
+.cover { position: relative; height: clamp(9rem, 40dvh, 21rem); }
+.cover div { position: absolute; top: 5%; left: 26%; height: 82%; aspect-ratio: 5 / 7; border-radius: 1.3rem; background: var(--paper); transform: rotate(11deg); }
+.cover div + div { top: 8%; left: 6%; height: 86%; padding: 1.2rem; background: var(--ink); transform: rotate(-6deg); font-size: clamp(1rem, 3.4dvh, 1.65rem); line-height: 1.12; font-weight: 800; }
+label { display: grid; gap: 0.4rem; font-size: 0.94rem; font-weight: 700; }
+input { width: 100%; height: 3.25rem; padding: 0 1rem; border: 0; border-radius: 0.9rem; background: var(--paper); color: var(--ink); font-size: 1.12rem; font-weight: 700; }
+nav { display: flex; justify-content: space-between; }
+nav button { min-height: 2.75rem; padding: 0; border: 0; background: transparent; text-decoration: underline; font-size: 0.94rem; }
+
+.goal { display: flex; align-items: center; gap: 0.75rem; }
+.goal span { flex: 1; font-size: 1.12rem; font-weight: 700; }
+.goal output { min-width: 2.2rem; text-align: center; font-size: 1.75rem; font-weight: 900; }
+.goal button { width: 3rem; height: 3rem; border: 2px solid; border-radius: 0.75rem; background: transparent; font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.goal button:disabled { opacity: 0.5; }
+
+/* Il QR sta in alto, vicino alla fotocamera frontale, e più grande possibile. */
+.qr { display: grid; place-items: center; align-self: center; width: min(100%, 50dvh); aspect-ratio: 1; border-radius: 1.1rem; background: var(--paper); color: var(--ink); text-align: center; }
+.qr canvas { width: 100%; height: 100%; image-rendering: pixelated; border-radius: inherit; }
+.qr p { margin: 0; padding: 1.5rem; font-size: 1.2rem; font-weight: 700; }
+.step { margin: 0 0 0.25rem; font-weight: 800; }
+.step + p { margin: 0; min-height: 2.7em; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 0.9rem; background: rgb(17 17 17 / 0.28); }
+.modes button { min-height: 3rem; border: 0; border-radius: 0.7rem; background: transparent; font-weight: 700; }
+.modes button[aria-pressed='true'] { background: var(--paper); color: var(--ink); font-weight: 800; }
+.viewfinder { display: flex; align-items: center; gap: 1rem; }
+.viewfinder video { width: 6rem; height: 6rem; flex-shrink: 0; object-fit: cover; border-radius: 1rem; background: var(--ink); }
+.viewfinder video.mirror { transform: scaleX(-1); }
+.viewfinder button { min-height: 2.75rem; padding: 0; border: 0; background: transparent; text-align: left; text-decoration: underline; font-weight: 700; }
+.meter { display: flex; align-items: center; gap: 0.75rem; }
+.meter div { flex: 1; height: 0.7rem; border-radius: 1rem; background: rgb(17 17 17 / 0.4); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--paper); transform: scaleX(0); transform-origin: left; }
+
+.need { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem 0.75rem; align-items: baseline; padding: 1rem; border-radius: 1rem; background: var(--shade); }
+.need > * { margin: 0; }
+.need h2 { font-size: 1.12rem; }
+.need strong { font-size: 0.9rem; text-align: right; }
+.need p, .need .button { grid-column: 1 / -1; }
+.credits { padding-left: 1.2rem; list-style: disc; }
+
+.winner { margin: 0.9rem 0.25rem 0.6rem !important; padding: 1.6rem 1.5rem; border-radius: 1.4rem; background: var(--paper); color: var(--ink); transform: rotate(-2deg); font-size: 1.12rem; font-weight: 700; }
+.winner > * { margin: 0; }
+.winner h1 { margin: 0.4rem 0 0.8rem; line-height: 1; white-space: nowrap; }
+.ranking { gap: 0.9rem; }
+.ranking li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 1.8rem; align-items: center; gap: 0.75rem; font-size: 1.12rem; font-weight: 700; }
+.ranking span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking i { display: block; height: 1.75rem; border-radius: 0.5rem; background: var(--ink); }
+.ranking b { text-align: right; font-size: 1.35rem; font-weight: 900; }
+
+.sheet { width: 100%; max-width: 30rem; max-height: 90dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 1.6rem 1.6rem 0 0; background: var(--paper); color: var(--ink); }
+.sheet::backdrop { background: rgb(17 17 17 / 0.45); }
+.sheet div { display: grid; gap: 0.75rem; padding: 1.6rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+.sheet h2 { margin: 0; font-size: 1.8rem; }
+.sheet p { margin: 0 0 0.3rem; }
+.sheet :focus-visible { outline-color: var(--red); }
+
+.toast { position: fixed; z-index: 1; left: 1.25rem; right: 1.25rem; top: max(1rem, env(safe-area-inset-top)); max-width: 27.5rem; margin: 0 auto; padding: 0.9rem 1.1rem; border-radius: 0.9rem; background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); }
+.flash { position: fixed; z-index: 2; inset: 0; display: grid; place-items: center; background: var(--ok); color: #06230f; font-size: 2.6rem; font-weight: 900; pointer-events: none; }
+
+/* Telefoni piccoli: la frase nera lascia spazio alle carte. */
+@media (max-height: 700px) {
+  .black { max-height: 34dvh; padding: 0.9rem 1rem; font-size: 1.12rem; }
+  .screen.fixed { gap: 0.75rem; }
+  .answers .white { font-size: 1.06rem; }
+  .cover { height: 28dvh; }
+}
+
+details { font-size: 0.94rem; }
+summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; text-decoration: underline; }
+.log { margin: 0.75rem 0 0; padding-left: 1.5rem; font-size: 0.85rem; overflow-wrap: anywhere; user-select: text; }

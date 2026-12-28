@@ -30,15 +30,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: poc/package-lock.json
       - run: npm ci
-        working-directory: poc
       - run: npm run build
-        working-directory: poc
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
-          path: poc/dist
+          path: dist
 
   # Solo da main: le pull request verificano la build senza pubblicare.
   deploy:

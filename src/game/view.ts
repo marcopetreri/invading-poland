@@ -20,6 +20,7 @@ export function viewFor(state: GameState, id: PlayerId): View {
       isHost: isHost(state, p.id),
       isJudge: p.id === state.judge,
       isWaiting: state.waiting.includes(p.id),
+      hasPlayed: state.submissions.some(s => s.player === p.id),
     })),
     black: state.black,
     hand: me.hand,
