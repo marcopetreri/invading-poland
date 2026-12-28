@@ -1,13 +1,17 @@
 import QRCode from 'qrcode'
 import { Link, type LinkEvents } from './link'
 import { Scanner } from './scanner'
-import { decode } from './signal'
+import * as permissions from './permissions'
+import { decode, fromBase45, toBase45 } from './signal'
+import { beep, Listener, Speaker, unlockAudio } from './sound'
 
 const REACH_MS = 15_000
 const TIP_MS = 12_000
-const TIP_FIRST = 'Mettete i telefoni uno davanti all’altro, a circa 25 cm, con gli schermi che si guardano.'
-const TIP_SLOW =
-  'Non riesco a leggere. Alza la luminosità, allontana un po’ i telefoni oppure passa alla fotocamera posteriore.'
+const TIP_HOST = 'L’altro telefono lo inquadra e risponde con un suono. Tenete i telefoni vicini.'
+const TIP_HOST_SLOW = 'Non sento la risposta. Avvicinate i telefoni e alzate il volume, oppure leggi il suo QR.'
+const TIP_GUEST = 'Inquadra il QR sullo schermo di chi ospita, a circa 20 cm.'
+const TIP_GUEST_SLOW = 'Non riesco a leggere. Alzate la luminosità, allontana un po’ il telefono ed evita i riflessi.'
+const TIP_ANSWER = 'Alza il volume e tieni il telefono vicino all’altro. Il QR serve solo se il suono non arriva.'
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const seconds = (since: number) => `${((performance.now() - since) / 1000).toFixed(1).replace('.', ',')} s`
@@ -22,13 +26,15 @@ let accepted = false
 let startedAt = 0
 let tipTimer: number | undefined
 let reachTimer: number | undefined
-let onScan: (text: string) => void = () => {}
-const scanner = new Scanner(el<HTMLVideoElement>('camera'), text => onScan(text))
+let listener: Listener | undefined
+let speaker: Speaker | undefined
+let onScan: (code: number[] | null) => void = () => {}
+const scanner = new Scanner(el<HTMLVideoElement>('camera'), text => onScan(fromBase45(text)), text => log(`Lettore QR: ${text}`))
 
 // --- Interfaccia ---
 
 function show(...ids: string[]) {
-  for (const id of ['home', 'pair', 'error', 'connected']) el(id).hidden = !ids.includes(id)
+  for (const id of ['home', 'permissions', 'pair', 'error', 'connected']) el(id).hidden = !ids.includes(id)
 }
 
 const logLines: string[] = []
@@ -46,7 +52,8 @@ function step(text: string) {
   log(text)
 }
 
-async function drawQR(text: string | null, wait = '') {
+async function drawQR(code: number[] | null, wait = '') {
+  const text = code && toBase45(code)
   el('qr').hidden = text === null
   el('qr-wait').hidden = text !== null
   el('qr-wait').textContent = wait
@@ -54,33 +61,15 @@ async function drawQR(text: string | null, wait = '') {
   el('qr').removeAttribute('style') // la dimensione la decide il CSS
 }
 
-function startTip() {
+function startTip(first: string, slow: string) {
   clearTimeout(tipTimer)
-  el('tip').textContent = TIP_FIRST
-  tipTimer = window.setTimeout(() => (el('tip').textContent = TIP_SLOW), TIP_MS)
-}
-
-let audio: AudioContext | undefined
-/** Va chiamata da un tocco: i telefoni bloccano i suoni non avviati dall'utente. */
-function unlockAudio() {
-  audio ??= new AudioContext()
-  void audio.resume()
+  el('tip').textContent = first
+  tipTimer = window.setTimeout(() => (el('tip').textContent = slow), TIP_MS)
 }
 
 function notify(...notes: number[]) {
   navigator.vibrate?.(notes.flatMap(() => [120, 60]))
-  if (audio?.state !== 'running') return
-  notes.forEach((frequency, i) => {
-    const at = audio!.currentTime + i * 0.14
-    const tone = audio!.createOscillator()
-    const volume = audio!.createGain()
-    tone.frequency.value = frequency
-    volume.gain.setValueAtTime(0.3, at)
-    volume.gain.exponentialRampToValueAtTime(0.001, at + 0.13)
-    tone.connect(volume).connect(audio!.destination)
-    tone.start(at)
-    tone.stop(at + 0.14)
-  })
+  beep(...notes)
 }
 
 let flashTimer: number | undefined
@@ -108,7 +97,10 @@ function endAttempt() {
   clearTimeout(tipTimer)
   clearTimeout(reachTimer)
   onScan = () => {}
-  scanner.stop()
+  stopCamera()
+  listener?.stop()
+  speaker?.stop()
+  listener = speaker = undefined
   pending?.close()
   pending = undefined
 }
@@ -121,34 +113,48 @@ function showError(title: string, text: string) {
   show('error', ...(el('links').childElementCount ? ['connected'] : []))
 }
 
-const networkError = () =>
-  showError(
-    'Rete: i telefoni non si raggiungono',
-    'I QR sono stati letti, ma il collegamento non parte. Controllate di essere sullo stesso Wi-Fi, che non sia una rete per ospiti e che non ci siano VPN attive.',
+/** I telefoni si sono letti ma non si raggiungono: quasi sempre manca il permesso per la rete locale. */
+function networkError() {
+  endAttempt()
+  log('Errore: rete, i telefoni non si raggiungono')
+  void showPermissions(
+    'I telefoni non si raggiungono',
+    'Si sono scambiati i dati, ma il collegamento non parte. Di solito manca un permesso su uno dei due: controllate questa pagina su entrambi.',
+    'Riprova',
+    () => void begin(role),
   )
+}
 
-function cameraError(error: unknown) {
+function captureError(error: unknown, what: 'Fotocamera' | 'Microfono') {
   const name = error instanceof DOMException ? error.name : ''
   if (name === 'AbortError') return
+  if (name === 'NotAllowedError') {
+    endAttempt()
+    log(`Errore: ${what.toLowerCase()}, permesso negato`)
+    void showPermissions(`${what}: permesso negato`, 'Senza questo permesso non posso collegare i telefoni.', 'Riprova', () => void begin(role))
+    return
+  }
   const text =
-    name === 'NotAllowedError' ? 'Il permesso è stato negato. Consentilo nelle impostazioni del browser per questo sito.'
-    : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'Non trovo questa fotocamera sul telefono.'
-    : name === 'NotReadableError' ? 'Un’altra app la sta usando. Chiudila e riprova.'
+    name === 'NotFoundError' || name === 'OverconstrainedError' ? 'Non lo trovo su questo telefono.'
+    : name === 'NotReadableError' ? 'Lo sta usando un’altra app. Chiudila e riprova.'
     : `Errore imprevisto: ${error}`
-  showError('Fotocamera non disponibile', text)
+  showError(`${what} non disponibile`, text)
+}
+
+function stopCamera() {
+  scanner.stop()
+  el('camera').hidden = el('flip').hidden = true
 }
 
 async function openCamera(facing = scanner.facing) {
-  if (!navigator.mediaDevices) {
-    showError('Fotocamera non disponibile', 'La pagina va aperta in HTTPS, con un browser aggiornato.')
-    return false
-  }
   try {
+    el('camera').hidden = el('flip').hidden = false
     const size = await scanner.start(facing)
+    el('flip').textContent = facing === 'user' ? 'Usa fotocamera posteriore' : 'Usa fotocamera frontale'
     log(`Fotocamera ${facing === 'user' ? 'frontale' : 'posteriore'} attiva, ${size}`)
     return true
   } catch (error) {
-    cameraError(error)
+    captureError(error, 'Fotocamera')
     return false
   }
 }
@@ -158,16 +164,12 @@ async function begin(newRole: Role) {
   const mine = attempt
   role = newRole
   accepted = false
-  unlockAudio()
+  unlockAudio(role === 'host' ? 'listen' : 'play')
   void keepAwake()
   show('pair')
-  void drawQR(null, 'Attivo la fotocamera…')
+  for (const id of ['meter', 'repeat', 'read-qr']) el(id).hidden = true
   el('tip').textContent = ''
-  step('Consenti l’uso della fotocamera')
-  // La fotocamera va accesa prima: solo dopo il permesso il browser rivela l'indirizzo locale del telefono.
-  if (!(await openCamera()) || mine !== attempt) return
-  startedAt = performance.now()
-  startTip()
+  if (!navigator.mediaDevices) return showError('Pagina non sicura', 'Va aperta in HTTPS, con un browser aggiornato.')
   try {
     await (role === 'host' ? waitForGuest(mine) : waitForHost(mine))
   } catch (error) {
@@ -176,18 +178,37 @@ async function begin(newRole: Role) {
 }
 
 async function waitForGuest(mine: number) {
+  void drawQR(null, 'Attivo il microfono…')
+  step('Consenti l’uso del microfono')
+  let answer: (code: number[] | null, how: string) => void = () => {}
+  const ear = (listener = new Listener())
+  try {
+    // Prima il microfono: solo dopo un permesso il browser rivela l'indirizzo locale del telefono.
+    await ear.start(
+      code => answer(code, 'sentita'),
+      level => (el('level').style.transform = `scaleX(${Math.min(1, level * 6)})`),
+    )
+  } catch (error) {
+    if (mine === attempt) captureError(error, 'Microfono')
+    return
+  }
+  if (mine !== attempt) return
+  log('Microfono attivo')
+  startedAt = performance.now()
   void drawQR(null, 'Preparo il codice…')
   const link = await Link.host(eventsFor(mine))
   if (mine !== attempt) return link.close()
   pending = link
   await drawQR(link.code)
-  step('Fai leggere questo QR all’altro telefono')
-  onScan = async text => {
-    if (accepted || decode(text)?.kind !== 'answer') return
+  step('Fai inquadrare questo QR')
+  startTip(TIP_HOST, TIP_HOST_SLOW)
+  el('meter').hidden = el('read-qr').hidden = false
+  answer = async (code, how) => {
+    if (accepted || decode(code)?.kind !== 'answer') return
     accepted = true
     try {
-      if (!(await link.accept(text))) {
-        accepted = false // risposta a un'offerta vecchia: continuo a leggere
+      if (!(await link.accept(code))) {
+        accepted = false // risposta a un'offerta vecchia: continuo ad ascoltare
         return
       }
     } catch (error) {
@@ -195,18 +216,24 @@ async function waitForGuest(mine: number) {
     }
     if (mine !== attempt) return
     clearTimeout(tipTimer)
-    step(`Risposta letta in ${seconds(startedAt)}, mi collego…`)
-    void drawQR(null, 'Letto! Mi collego…')
+    el('tip').textContent = ''
+    step(`Risposta ${how} dopo ${seconds(startedAt)}, mi collego…`)
+    void drawQR(null, 'Ricevuto! Mi collego…')
     if (!link.isOpen) reachTimer = window.setTimeout(networkError, REACH_MS)
   }
+  onScan = code => answer(code, 'letta')
 }
 
 async function waitForHost(mine: number) {
   void drawQR(null, 'Inquadra il QR di chi ospita')
+  step('Consenti l’uso della fotocamera')
+  if (!(await openCamera()) || mine !== attempt) return
+  startedAt = performance.now()
   step('Cerco il QR di chi ospita')
+  startTip(TIP_GUEST, TIP_GUEST_SLOW)
   let session = ''
-  onScan = async text => {
-    const offer = decode(text)
+  onScan = async code => {
+    const offer = decode(code)
     if (offer?.kind !== 'offer' || offer.session === session) return
     session = offer.session
     try {
@@ -214,13 +241,24 @@ async function waitForHost(mine: number) {
       if (mine !== attempt || session !== offer.session) return link.close()
       pending?.close()
       pending = link
+      notify(880)
       await drawQR(link.code)
-      step(`QR letto in ${seconds(startedAt)}. Ora fai leggere questo`)
-      startTip()
+      step(`QR letto in ${seconds(startedAt)}. Rispondo con il suono…`)
+      startTip(TIP_ANSWER, TIP_ANSWER)
+      el('repeat').hidden = false
+      sing(link.code)
     } catch (error) {
       if (mine === attempt) showError('Codice non valido', String(error))
     }
   }
+}
+
+function sing(code: number[]) {
+  speaker?.stop()
+  speaker = new Speaker()
+  speaker
+    .play(code, (count, duration) => log(`Suono ${count}, dura ${duration.toFixed(1).replace('.', ',')} s`))
+    .catch(error => log(`Suono non riuscito: ${error}`))
 }
 
 function eventsFor(mine: number): LinkEvents {
@@ -239,6 +277,7 @@ function eventsFor(mine: number): LinkEvents {
       show('connected')
       el('more').hidden = role !== 'host'
       el('again').hidden = true
+      unlockAudio() // finito l'ascolto, su iPhone il suono torna all'altoparlante
       notify(660, 880)
       flash('Collegati!')
     },
@@ -298,20 +337,88 @@ function addCard(name: string, link: Link) {
   }
 }
 
+// --- Permessi ---
+
+const SEEN = 'permessi-visti'
+const STATES: Record<permissions.State, string> = {
+  granted: 'Consentito',
+  denied: 'Negato',
+  prompt: 'Da chiedere',
+  unknown: 'Non leggibile da qui',
+}
+
+/** La prima volta mostra i permessi, sui telefoni dove quello per la rete locale va dato a parte. */
+async function prepare(newRole: Role) {
+  const local = permissions.rows().some(row => row.need === 'local')
+  const state = local ? await permissions.stateOf('local') : 'granted'
+  if (!local || (localStorage.getItem(SEEN) && state !== 'denied')) return begin(newRole)
+  await showPermissions(
+    'Prima di iniziare',
+    'Questo telefono chiede un permesso anche per la rete locale. Basta farlo una volta.',
+    'Continua',
+    () => {
+      localStorage.setItem(SEEN, '1')
+      void begin(newRole)
+    },
+  )
+}
+
+async function showPermissions(title: string, text: string, action: string, proceed: () => void) {
+  el('permissions-title').textContent = title
+  el('permissions-text').textContent = text
+  el('proceed').textContent = action
+  el('proceed').onclick = proceed
+  el('needs').replaceChildren()
+  show('permissions')
+  scrollTo(0, 0)
+  for (const row of permissions.rows()) {
+    const item = (el<HTMLTemplateElement>('need-row').content.cloneNode(true) as DocumentFragment).querySelector('li')!
+    const part = (selector: string) => item.querySelector<HTMLElement>(selector)!
+    const button = item.querySelector<HTMLButtonElement>('.ask')!
+    part('.title').textContent = row.title
+    part('.why').textContent = row.why
+    part('.path').textContent = `Se è negato o la richiesta non compare: ${row.path}`
+    const refresh = async () => {
+      const state = await permissions.stateOf(row.need)
+      // Per la rete locale il browser conosce solo la propria scelta, non quella di Android o iOS.
+      const partial = row.need === 'local' && state === 'granted'
+      part('.badge').textContent = partial ? `Consentito in ${permissions.browser}` : STATES[state]
+      part('.badge').className = `badge ${partial ? '' : state}`
+      return state
+    }
+    button.onclick = async () => {
+      button.disabled = true
+      try {
+        await permissions.request(row.need)
+      } catch (error) {
+        log(`Richiesta ${row.title}: ${error}`)
+      }
+      log(`Permesso ${row.title}: ${STATES[await refresh()]}`)
+      button.disabled = false
+    }
+    el('needs').append(item)
+    await refresh()
+  }
+}
+
 // --- Pulsanti ---
 
-el('add').onclick = el('more').onclick = () => void begin('host')
-el('join').onclick = el('again').onclick = () => void begin('guest')
+el('add').onclick = el('more').onclick = () => void prepare('host')
+el('join').onclick = el('again').onclick = () => void prepare('guest')
+el('open-permissions').onclick = () =>
+  void showPermissions('Permessi del telefono', 'Servono per collegare i telefoni tra loro.', 'Fatto', () => show('home'))
+el('permissions-home').onclick = () => show(el('links').childElementCount ? 'connected' : 'home')
 el('retry').onclick = () => void begin(role)
 el('cancel').onclick = () => {
   endAttempt()
   log('Annullato')
   show(el('links').childElementCount ? 'connected' : 'home')
 }
-el('flip').onclick = async () => {
-  const facing = scanner.facing === 'user' ? 'environment' : 'user'
-  el('flip').textContent = facing === 'user' ? 'Usa fotocamera posteriore' : 'Usa fotocamera frontale'
-  if (await openCamera(facing)) startTip()
+el('flip').onclick = () => void openCamera(scanner.facing === 'user' ? 'environment' : 'user')
+el('repeat').onclick = () => pending && sing(pending.code)
+el('read-qr').onclick = async () => {
+  el('read-qr').hidden = true
+  if (await openCamera()) step('Inquadra il QR dell’altro telefono')
 }
 el('copy').onclick = async () => {
   try {
@@ -322,6 +429,9 @@ el('copy').onclick = async () => {
   }
   setTimeout(() => (el('copy').textContent = 'Copia i dettagli'), 2000)
 }
+void permissions.androidVersion().then(version =>
+  log(`${permissions.os} ${version ?? ''}, ${permissions.browser}`),
+)
 document.addEventListener('visibilitychange', () => {
   log(document.visibilityState === 'visible' ? 'Pagina di nuovo visibile' : 'Pagina in secondo piano')
   if (wakeLock) void keepAwake()

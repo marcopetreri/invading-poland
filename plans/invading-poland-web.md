@@ -25,6 +25,33 @@ WebRTC richiede uno scambio in due direzioni, che si riduce a **un solo gesto, "
 
 **Da dimostrare con la POC:** lettura con le fotocamere frontali, funzionamento su iPhone e Android, collegamento su un vero Wi-Fi.
 
+## Permessi dei telefoni
+
+Senza questi permessi i telefoni non si collegano, e il browser non spiega perché.
+
+| Telefono | Permesso | Dove si attiva | Stato |
+|---|---|---|---|
+| Tutti, chi entra | Fotocamera | Richiesta del browser al primo uso | Confermato |
+| Tutti, chi ospita | Microfono, solo se si adotta QR e suono | Richiesta del browser al primo uso | Da provare su telefoni veri |
+| Android 17 o successivo, Chrome | Dispositivi nelle vicinanze ([rete locale](https://developer.android.com/privacy-and-security/local-network-permission)) | Impostazioni → App → Chrome → Autorizzazioni | Confermato dalla prova: senza, errore di rete |
+| Android, Chrome | Accesso alla rete locale per il sito | Richiesta di Chrome, se compare | Da verificare: per WebRTC potrebbe arrivare in una versione futura |
+| iPhone, Chrome | Rete locale | Impostazioni → App → Chrome | Da verificare |
+| iPhone, Safari | Nessuno oltre alla fotocamera | - | Safari con Safari funziona |
+
+Servono anche lo stesso Wi-Fi, non per ospiti, e nessuna VPN attiva.
+
+**Richiesta attiva.** Una pagina web non può aprire le impostazioni del telefono né attivare un permesso da sola: può solo far comparire la richiesta, quando il sistema lo consente.
+
+- **Fotocamera:** l'app la chiede dopo un tocco, spiegando prima a cosa serve.
+- **Rete locale su Android:** prima del collegamento l'app prova a contattare un indirizzo locale, così Chrome mostra la richiesta. Provato in Chromium 159 su computer: compare solo se all'indirizzo risponde qualcosa, quindi l'app contatta il router. Da verificare su Android.
+- **Rete locale su iPhone con Chrome:** la richiesta la decide iOS al primo tentativo. Se è stata negata, si riattiva solo dalle impostazioni.
+
+**Schermata di aiuto "Permessi".** Riconosce telefono e browser e mostra solo i passaggi che servono.
+
+- Si apre dalla Home, prima del primo collegamento e **da sola quando il collegamento fallisce**, al posto del generico errore di rete.
+- Indica lo stato dei permessi che il browser permette di leggere. Per gli altri dice come controllarli, senza dichiararli attivi.
+- Ha un pulsante "Riprova".
+
 ## Pubblicazione
 
 **GitHub Pages**, su `https://marcopetreri.github.io/invading-poland/`. È gratuito perché il repository è pubblico, è in HTTPS (necessario per la fotocamera) e non richiede altri account. I giocatori non devono registrarsi.
@@ -69,6 +96,8 @@ Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `jsqr` (li legge).
 1. **POC del collegamento** (`poc/`), prima di tutto il resto
    - Una pagina senza gioco: due telefoni si collegano faccia a faccia e si scambiano un messaggio. Mostra tempi ed errori.
    - Ha una PR separata, dopo l'unione di quella del piano. Va online su GitHub Pages quando la unisci a `main`.
+   - **Esito della prima prova:** il faccia a faccia è macchinoso, fino a 80 secondi. Funziona tra due iPhone con Safari; con Android serve il permesso "Dispositivi nelle vicinanze".
+   - **Seconda prova, QR e suono:** chi entra inquadra il QR con la fotocamera posteriore e il suo telefono risponde con un suono di circa 5 secondi, che l'host sente dal microfono. Riserva: l'host legge il QR di risposta. Se convince, sostituisce il faccia a faccia in tutto il piano.
    - **Ci fermiamo qui e decidiamo insieme:** se il gesto funziona si prosegue, altrimenti si passa alla riserva o si rivede il collegamento.
 2. **Carte** (`scripts/import-cards.ts` → `src/data/cards.it.json`)
    - Collego in sola lettura `TakFog/json-against-humanity-ita` e **controllo licenza e formato prima di usarlo**. La licenza sembra CC BY-NC-SA, ma non l'ho ancora confermata. Se non lo è, mi fermo e te lo dico.
@@ -80,7 +109,7 @@ Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `jsqr` (li legge).
    - `signal.ts` riduce i dati di connessione al minimo per il QR e li ricostruisce, senza alterare quelli generati dal browser: Chrome sta bloccando queste modifiche.
    - `scanner.ts` gestisce fotocamera frontale o posteriore e lettura dei QR.
    - Un identificativo salvato nel telefono permette di rientrare con le proprie carte. L'host convalida ogni mossa.
-5. **Interfaccia** (`src/ui/`): Home, Lobby, Faccia a faccia, Tavolo, Classifica finale. In italiano, pensata per il telefono, con indicatore di connessione.
+5. **Interfaccia** (`src/ui/`): Home, Permessi, Lobby, Faccia a faccia, Tavolo, Classifica finale. In italiano, pensata per il telefono, con indicatore di connessione.
 6. **Documentazione**: `README.md` con avvio, pubblicazione e limiti del collegamento; `CREDITS.md` con attribuzione e licenza delle carte, visibile anche nell'app.
 
 **Nome e licenza:** se le carte sono CC BY-NC-SA, il gioco deve restare non commerciale. "Invading Poland" è il nome di un'app esistente: essendo il sito pubblico, conviene valutare un altro nome prima della v1. Non blocca la POC.
@@ -92,5 +121,6 @@ Lo sviluppo parte solo dopo l'accordo sul piano.
 - **Motore (Vitest):** partita completa, rotazione del giudice, carte con più spazi, mazzo esaurito, disconnessione di giocatore e giudice, mosse non valide.
 - **Segretezza (Vitest):** `viewFor` non espone mai mani altrui, mazzo o autori delle risposte prima della scelta.
 - **Partita simulata (Playwright):** 3 browser isolati giocano fino alla vittoria passandosi i dati dei QR, con ricarica della pagina di un giocatore e dell'host. Controllo gli screenshot in formato telefono.
+- **Permessi:** con Playwright, fotocamera negata e collegamento fallito aprono l'aiuto giusto per Android e iPhone. Su telefoni veri, controlliamo se la richiesta attiva compare e se le istruzioni corrispondono ai menu.
 - **Build:** `npm run build` e controllo dei tipi senza errori.
 - **Da provare insieme a te:** POC e poi partita completa su telefoni veri, almeno un iPhone e un Android, sullo stesso Wi-Fi. Controlliamo anche che il telefono dell'host regga 9 collegamenti. Questo ambiente non può simularlo.

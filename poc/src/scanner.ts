@@ -1,23 +1,25 @@
-import jsQR from 'jsqr'
-
 export type Facing = 'user' | 'environment'
 
-const LONG_SIDE = 960
-const PAUSE_MS = 60
+const LONG_SIDE = 1280
+const PAUSE_MS = 40
 
 /** Tiene accesa una fotocamera e segnala ogni QR letto, finché non viene fermata. */
 export class Scanner {
-  facing: Facing = 'user'
+  facing: Facing = 'environment'
   private stream?: MediaStream
-  private timer?: number
+  private worker?: Worker
   private readonly canvas = document.createElement('canvas')
-  private crop = false
   private run = 0
 
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly onText: (text: string) => void,
+    private readonly onError: (text: string) => void,
   ) {}
+
+  get active() {
+    return !!this.stream
+  }
 
   /** Restituisce la risoluzione ottenuta. */
   async start(facing: Facing = this.facing): Promise<string> {
@@ -36,38 +38,51 @@ export class Scanner {
     this.video.srcObject = stream
     this.video.classList.toggle('mirror', facing === 'user')
     await this.video.play()
-    this.loop()
+    void this.loop(run)
     return `${this.video.videoWidth}×${this.video.videoHeight}`
   }
 
   stop() {
     this.run++
-    clearTimeout(this.timer)
     this.stream?.getTracks().forEach(t => t.stop())
     this.stream = undefined
     this.video.srcObject = null
   }
 
-  private loop = () => {
-    const text = this.read()
-    this.timer = window.setTimeout(this.loop, PAUSE_MS)
-    if (text) this.onText(text)
+  private async loop(run: number) {
+    while (run === this.run) {
+      const frame = this.frame()
+      const text = frame && (await this.read(frame))
+      if (run !== this.run) return
+      if (text) this.onText(text)
+      await new Promise(resolve => setTimeout(resolve, PAUSE_MS))
+    }
   }
 
-  private read(): string | null {
+  private frame(): ImageData | null {
     const { videoWidth: w, videoHeight: h } = this.video
     if (!w || !h) return null
-    // Alterna inquadratura intera e parte centrale ingrandita, per leggere sia da vicino sia da lontano.
-    this.crop = !this.crop
-    const part = this.crop ? 0.55 : 1
-    const sw = w * part
-    const sh = h * part
-    const scale = Math.min(1, LONG_SIDE / Math.max(sw, sh))
-    const cw = (this.canvas.width = Math.round(sw * scale))
-    const ch = (this.canvas.height = Math.round(sh * scale))
+    const scale = Math.min(1, LONG_SIDE / Math.max(w, h))
+    const cw = (this.canvas.width = Math.round(w * scale))
+    const ch = (this.canvas.height = Math.round(h * scale))
     const context = this.canvas.getContext('2d', { willReadFrequently: true })!
-    context.drawImage(this.video, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, cw, ch)
-    const { data } = context.getImageData(0, 0, cw, ch)
-    return jsQR(data, cw, ch, { inversionAttempts: 'dontInvert' })?.data ?? null
+    context.drawImage(this.video, 0, 0, cw, ch)
+    return context.getImageData(0, 0, cw, ch)
+  }
+
+  private read(frame: ImageData): Promise<string | null> {
+    this.worker ??= new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' })
+    const worker = this.worker
+    return new Promise(resolve => {
+      worker.onmessage = ({ data }) => {
+        if (data.error) this.onError(data.error)
+        resolve(data.text)
+      }
+      worker.onerror = event => {
+        this.onError(event.message || 'Il lettore di QR non parte')
+        resolve(null)
+      }
+      worker.postMessage(frame, [frame.data.buffer])
+    })
   }
 }

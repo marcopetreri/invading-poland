@@ -20,7 +20,7 @@ export interface LinkEvents {
 
 /** Collegamento diretto tra due telefoni, senza server STUN o TURN. */
 export class Link {
-  code = ''
+  code: number[] = []
   session = ''
   isOpen = false
   private readonly pc = new RTCPeerConnection({ iceServers: [] })
@@ -53,9 +53,9 @@ export class Link {
     return link
   }
 
-  /** Solo host: restituisce false se il QR non risponde a questa offerta. */
-  async accept(text: string): Promise<boolean> {
-    const answer = decode(text)
+  /** Solo host: restituisce false se i dati non rispondono a questa offerta. */
+  async accept(code: number[] | null): Promise<boolean> {
+    const answer = decode(code)
     if (answer?.kind !== 'answer' || answer.session !== this.session) return false
     if (this.pc.signalingState !== 'have-local-offer') return false
     await this.pc.setRemoteDescription(answer.description)
@@ -77,9 +77,9 @@ export class Link {
     await this.gathered()
     const local = this.pc.localDescription!
     this.session ||= sessionOf(local.sdp)
-    const { text, addresses } = encode(local, this.session)
-    this.code = text
-    this.events.log(`Codice pronto: ${text.length} caratteri, indirizzi: ${addresses.join(', ') || 'nessuno'}`)
+    const { bytes, addresses } = encode(local, this.session)
+    this.code = bytes
+    this.events.log(`Codice pronto: ${bytes.length} byte, indirizzi: ${addresses.join(', ') || 'nessuno'}`)
   }
 
   private gathered(): Promise<void> {
