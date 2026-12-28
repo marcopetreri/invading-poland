@@ -146,9 +146,19 @@ Casi particolari:
 
 ### 5. Collegamento: QR e fischi come metodo principale
 
-**Deciso:** "QR e fischi" è il metodo predefinito. "Faccia a faccia" resta solo come riserva, che attiva l'utente. La pagina suggerisce di usarlo se la stanza è rumorosa o se non si può alzare il volume.
+**Deciso**
+- "QR e fischi" è il metodo normale: chi entra inquadra il QR e il suo telefono fischia, senza scegliere niente.
+- **"Faccia a faccia" è la riserva** e la attiva solo chi ospita, con un pulsante nella stanza. Il QR avvisa da solo il telefono di chi entra, che mostra il proprio QR: chi entra gira il telefono e lo fa leggere a chi ospita. Spariscono l'interruttore tra i due modi e "Leggi il suo QR".
+- Una volta attivata, la riserva resta attiva per i giocatori successivi, finché chi ospita non torna ai fischi.
+- **Suggerimento a chi ospita:** "Stanza rumorosa o volume basso? Usa faccia a faccia", sempre visibile ma discreto. Va in evidenza se il telefono sente dei fischi e non li capisce per due volte.
+- **Suggerimento a chi entra:** dopo tre fischi senza collegamento, "Non ci sentiamo. Alza il volume, oppure chiedi a chi ospita di toccare Usa faccia a faccia".
+- **Pausa tra un fischio e l'altro**, più lunga di adesso (0,7 secondi), per non stordire le persone.
+- **Al posto della barra del microfono,** un indicatore meno invadente che faccia comunque capire se il telefono sente.
+- **Suono più morbido.** Sostituisce la voce "fischi più belli e più corti".
 
-**Da definire:** dove e quando compare il suggerimento; cosa succede se lo attiva uno solo dei due telefoni.
+**Da definire:** il tema sonoro (demo con Carillon, Gocce, Kalimba e Droide morbido), la durata della pausa, la forma dell'indicatore.
+
+**Da provare sui telefoni veri:** il gesto di girare il telefono e il suono scelto, anche con voci forti vicine: nelle simulazioni lì i suoni nuovi vanno peggio di quello attuale.
 
 ### 6. Stanza con il QR sempre visibile
 
@@ -183,7 +193,6 @@ Casi particolari:
 
 ### Già in lista
 
-- **Suono di collegamento:** fischi più belli e più corti.
 - **Passaggio volontario dell'host:** prima di uscire, l'host tocca "Passa la partita" e la invia a un altro giocatore, che diventa il nuovo host. Tutti ripetono il gesto con lui.
 
 ## Implementazione
