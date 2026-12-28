@@ -62,7 +62,7 @@ Servono anche lo stesso Wi-Fi, non per ospiti, e nessuna VPN attiva.
 ## Come funziona
 
 - Chi crea la stanza è l'**host**: il suo browser tiene mazzo, mani e punteggi, e applica le regole.
-- Gli altri entrano con il **gesto faccia a faccia**, scelgono un nome e inviano all'host solo le proprie mosse. Ognuno è collegato solo all'host.
+- Gli altri entrano **faccia a faccia o con QR e fischi**, scelgono un nome e inviano all'host solo le proprie mosse. Ognuno è collegato solo all'host.
 - L'host manda a ciascuno solo ciò che può vedere: la propria mano, e le risposte senza autore fino alla scelta del giudice.
 
 **Limiti accettati**
@@ -86,34 +86,36 @@ Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personal
 
 ## Previsto per la v2
 
+- **Suono di collegamento:** fischi più belli e più corti.
 - **Passaggio volontario dell'host:** prima di uscire, l'host tocca "Passa la partita" e la invia a un altro giocatore, che diventa il nuovo host. Tutti ripetono il gesto con lui.
 
 ## Implementazione
 
 Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `zxing-wasm` (li legge). WebRTC è quello nativo del browser.
 
-1. **POC del collegamento** (`poc/`), prima di tutto il resto
+1. **POC del collegamento** (`poc/`), prima di tutto il resto. **Fatta.**
    - Una pagina senza gioco: due telefoni si collegano faccia a faccia e si scambiano un messaggio. Mostra tempi ed errori.
    - Ha una PR separata, dopo l'unione di quella del piano. Va online su GitHub Pages quando la unisci a `main`.
    - **Esito della prima prova:** il faccia a faccia è macchinoso, fino a 80 secondi. Funziona tra due iPhone con Safari; con Android serve il permesso "Dispositivi nelle vicinanze".
    - **Seconda prova, QR e suono:** chi entra inquadra il QR con la fotocamera posteriore e il suo telefono risponde con un suono di circa 5 secondi, che l'host sente dal microfono. Riserva: l'host legge il QR di risposta. **Esito:** il collegamento riesce, ma il suono è brutto e troppo lungo.
    - **Terza prova, suono:** due versioni da circa 2,7 secondi, una melodia con i dati quasi inudibili e una semplice udibile. **Esito:** da iPad ad Android la melodia è passata al primo colpo, da iPhone ad Android solo il suono udibile. Da Android a iPhone il risultato è irregolare.
-   - **Quarta prova, due modi a confronto:** faccia a faccia con il nuovo lettore di QR, oppure QR e fischi. I fischi sono udibili, durano circa 3 secondi e usano un codificatore scritto da noi, che corregge gli errori e somma le ripetizioni. Il modo scelto varrà per tutto il piano.
-   - **Ci fermiamo qui e decidiamo insieme:** se il gesto funziona si prosegue, altrimenti si passa alla riserva o si rivede il collegamento.
+   - **Quarta prova, due modi a confronto:** faccia a faccia con il nuovo lettore di QR, oppure QR e fischi. I fischi sono udibili, durano circa 3 secondi e usano un codificatore scritto da noi, che corregge gli errori e somma le ripetizioni. **Esito:** tra due iPhone entrambi i modi sono affidabili. Da riprovare tra Android e iPhone.
+   - **Decisione:** si prosegue, e nel gioco restano entrambi i modi.
 2. **Carte** (`scripts/import-cards.ts` → `src/data/cards.it.json`)
-   - Collego in sola lettura `TakFog/json-against-humanity-ita` e **controllo licenza e formato prima di usarlo**. La licenza sembra CC BY-NC-SA, ma non l'ho ancora confermata. Se non lo è, mi fermo e te lo dico.
-   - Normalizzo in `{ black: [{ text, pick }], white: [text] }`, eliminando doppioni e residui LaTeX.
+   - Vengono da `TakFog/json-against-humanity-ita`: la traduzione "sfoltita" dagli autori più l'espansione CaH42project. Licenza confermata: CC BY-NC-SA 2.0 IT.
+   - 159 carte nere e 662 bianche, in `{ black: [{ text, pick }], white: [text] }`. Tolti solo i doppioni e corretti i refusi: **nessuna carta è esclusa per il contenuto**.
 3. **Motore** (`src/game/engine.ts`, `types.ts`, `view.ts`)
    - Funzione pura `reduce(state, action)`, con casualità iniettata per i test e nessuna dipendenza da rete o interfaccia.
-   - `viewFor(state, userId)` è l'unico punto che decide cosa vede ciascun giocatore.
+   - `viewFor(state, playerId)` è l'unico punto che decide cosa vede ciascun giocatore.
+   - Ogni giocatore ha un numero pubblico e un identificativo segreto, noto solo a lui e all'host: serve a rientrare senza che altri possano prendere il suo posto.
 4. **Rete** (`src/net/signal.ts`, `scanner.ts`, `host.ts`, `client.ts`)
    - `signal.ts` riduce i dati di connessione al minimo per il QR e li ricostruisce, senza alterare quelli generati dal browser: Chrome sta bloccando queste modifiche.
    - `scanner.ts` gestisce fotocamera frontale o posteriore e lettura dei QR.
    - Un identificativo salvato nel telefono permette di rientrare con le proprie carte. L'host convalida ogni mossa.
-5. **Interfaccia** (`src/ui/`): Home, Permessi, Lobby, Faccia a faccia, Tavolo, Classifica finale. In italiano, pensata per il telefono, con indicatore di connessione.
+5. **Interfaccia** (`src/ui/`): Home, Permessi, Lobby, Collegamento, Tavolo, Classifica finale. In italiano, pensata per il telefono, con indicatore di connessione.
 6. **Documentazione**: `README.md` con avvio, pubblicazione e limiti del collegamento; `CREDITS.md` con attribuzione e licenza delle carte, visibile anche nell'app.
 
-**Nome e licenza:** se le carte sono CC BY-NC-SA, il gioco deve restare non commerciale. "Invading Poland" è il nome di un'app esistente: essendo il sito pubblico, conviene valutare un altro nome prima della v1. Non blocca la POC.
+**Nome e licenza:** le carte sono CC BY-NC-SA, quindi il gioco deve restare non commerciale. "Invading Poland" è il nome di un'app esistente: essendo il sito pubblico, conviene valutare un altro nome prima della v1. Non blocca la POC.
 
 Lo sviluppo parte solo dopo l'accordo sul piano.
 
