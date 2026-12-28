@@ -13,7 +13,12 @@ Dell'app originale so solo quanto riportano i risultati di ricerca: carta nera a
 **Sì, con due precisazioni.** I browser si collegano direttamente tra loro via WebRTC, ma:
 
 1. **Per trovarsi serve un intermediario.** La libreria `trystero` (MIT, 0.27.0) usa relay pubblici già esistenti: niente account e niente da installare. I dati della partita non passano da lì.
-2. **Alcune reti bloccano il P2P**, soprattutto quelle mobili. Stime di fornitori, non verificate: 10-20% degli utenti. In quei casi serve un ripetitore (TURN). La v1 parte senza, mostra un errore chiaro ("prova con il Wi-Fi") e lascia la configurazione TURN pronta.
+2. **Con alcuni tipi di NAT il collegamento diretto non riesce.** Il limite non è di WebRTC ma delle reti: fallisce quando nessuno dei due lati è raggiungibile dall'altro, tipicamente se entrambi sono dietro un NAT "simmetrico" ([RFC 8656](https://www.rfc-editor.org/rfc/rfc8656)). In quel caso serve un ripetitore (TURN).
+   - **Rete mobile:** il rischio è concreto ma dipende dall'operatore. In uno [studio del 2016](https://arxiv.org/pdf/1605.05606) circa il 40% degli operatori mobili con NAT condiviso usava quello simmetrico, il 20% il tipo più permissivo. Non ho trovato dati sugli operatori italiani.
+   - **Wi-Fi di casa:** di solito funziona. Possono dare problemi le reti aziendali o per ospiti e le linee domestiche con NAT condiviso.
+   - **Conta solo il collegamento tra ogni giocatore e l'host**, non quello tra gli altri giocatori. Un host su una buona rete domestica aiuta tutti.
+
+**Scelta per la v1: si gioca in Wi-Fi, senza TURN.** Se il collegamento con l'host fallisce, il gioco lo dice e suggerisce di cambiare rete. La configurazione TURN resta pronta: si potrà aggiungere senza cambiare il gioco.
 
 **Hosting consigliato: Cloudflare Pages.** Servono solo file statici. GitHub Pages gratuito richiede un repository pubblico, e questo è privato. Il collegamento al tuo account lo fai tu, alla fine.
 
