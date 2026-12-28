@@ -86,13 +86,18 @@ Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personal
 
 ## Previsto per la v2
 
-I punti da 1 a 7 si definiscono insieme, uno alla volta e in quest'ordine. Il codice di un punto parte solo quando non ha più domande aperte.
+I punti da 1 a 9 si definiscono insieme, uno alla volta e in quest'ordine. Il codice di un punto parte solo quando non ha più domande aperte.
 
 ### 1. Il vincitore diventa giudice
 
-**Deciso:** chi vince un turno è il giudice di quello dopo. Sostituisce la rotazione della v1.
+**Deciso**
+- Chi vince un turno è il giudice di quello dopo. Sostituisce la rotazione della v1.
+- **Turno annullato:** tutti i giocatori vedono un avviso, le carte bianche giocate tornano in mano a chi le aveva giocate e il nuovo giudice viene pescato a caso tra i giocatori collegati.
+- **Vincitore scollegato o uscito:** il nuovo giudice viene pescato allo stesso modo.
 
-**Da definire:** chi giudica dopo un turno annullato o se il vincitore non è collegato; chi fa partire il turno successivo; chi è il primo giudice quando si gioca ancora.
+Un turno si annulla solo se chi ospita salta o toglie il giudice, oppure se salta o toglie tutti quelli che dovevano rispondere.
+
+**Da definire:** se dalla pesca si esclude chi era giudice nel turno appena finito; chi fa partire il turno successivo; chi è il primo giudice quando si gioca ancora.
 
 ### 2. Il giudice rivela le carte
 
@@ -118,17 +123,36 @@ I punti da 1 a 7 si definiscono insieme, uno alla volta e in quest'ordine. Il co
 
 **Da definire:** dove e quando compare il suggerimento; cosa succede se lo attiva uno solo dei due telefoni.
 
-### 6. Icone
+### 6. Stanza con il QR sempre visibile
+
+**Deciso**
+- Creata la stanza, la schermata dei giocatori mostra sempre il QR di chi ospita, così aggiungere il prossimo è immediato.
+- In alto c'è il selettore dei punti per vincere.
+- Sotto, la lista dei giocatori riempie lo spazio rimanente e scorre. Quando si aggiunge qualcuno, scorre da sola fino in fondo.
+
+**Da tenere presente:** con il collegamento attuale ogni QR vale per un solo giocatore, quindi va rigenerato dopo ogni ingresso. Con i fischi, il microfono di chi ospita resta acceso finché la schermata è aperta.
+
+**Da definire:** cosa succede se due persone inquadrano insieme; dove sta "Faccia a faccia"; se la schermata è uguale anche a partita iniziata.
+
+### 7. Icone
 
 **Deciso:** icone per risparmiare spazio, dove è possibile e dove ha senso, senza esagerare.
 
 **Da definire:** quali testi diventano icone, quali hanno icona e testo, quali restano solo testo.
 
-### 7. Carta nera animata nella schermata iniziale
+### 8. Carta nera animata nella schermata iniziale
 
 **Deciso:** ogni 10 secondi la carta mostra una frase e una risposta prese a caso, con animazioni accattivanti ma non complicate.
 
 **Da definire:** come entrano frase e risposta; come trattare le frasi lunghe e quelle da due o più risposte.
+
+### 9. Gioco con i dati mobili
+
+**Da capire.** Senza Wi-Fi il collegamento diretto non funziona, e la prova con l'hotspot non è riuscita. Le strade possibili:
+- **Postino pubblico (MQTT):** nessun account e un solo QR uguale per tutti, senza fischi. È un servizio gratuito di prova, senza garanzie.
+- **Postino nostro (per esempio Cloudflare):** serve un account con piano gratuito, più un piccolo programma da pubblicare.
+- **TURN:** mantiene il collegamento attuale, ma richiede un account e credenziali temporanee.
+- **Solo STUN:** nessun account, ma può fallire proprio tra due telefoni sui dati mobili.
 
 ### Già in lista
 
