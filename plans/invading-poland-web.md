@@ -90,14 +90,19 @@ I punti da 1 a 9 si definiscono insieme, uno alla volta e in quest'ordine. Il co
 
 ### 1. Il vincitore diventa giudice
 
-**Deciso**
-- Chi vince un turno è il giudice di quello dopo. Sostituisce la rotazione della v1.
-- **Turno annullato:** tutti i giocatori vedono un avviso, le carte bianche giocate tornano in mano a chi le aveva giocate e il nuovo giudice viene pescato a caso tra i giocatori collegati.
-- **Vincitore scollegato o uscito:** il nuovo giudice viene pescato allo stesso modo.
+**Definito.** Chi vince un turno è il giudice di quello dopo. Sostituisce la rotazione della v1.
 
-Un turno si annulla solo se chi ospita salta o toglie il giudice, oppure se salta o toglie tutti quelli che dovevano rispondere.
+1. Il giudice sceglie la risposta migliore e tutti vedono chi ha vinto e chi ha scritto le altre.
+2. Lo stesso giudice chiude il turno quando vuole.
+3. Tutti i telefoni annunciano il nuovo giudice.
+4. Il nuovo giudice inizia il turno quando è pronto. Solo allora compare la nuova carta nera.
 
-**Da definire:** se dalla pesca si esclude chi era giudice nel turno appena finito; chi fa partire il turno successivo; chi è il primo giudice quando si gioca ancora.
+Casi particolari:
+- **Turno annullato:** tutti vedono un avviso con il motivo e il nuovo giudice. Le carte bianche giocate tornano in mano a chi le aveva giocate. Succede solo se chi ospita salta o toglie il giudice, oppure tutti quelli che dovevano rispondere.
+- **Pesca del nuovo giudice:** serve dopo un turno annullato o se il vincitore è scollegato o uscito. È a caso tra i giocatori collegati, escluso chi era giudice nel turno appena finito.
+- **Giudice che non risponde:** chi ospita può chiudere il turno al suo posto o far pescare un altro giudice, così la partita non si blocca.
+- **Prima partita:** il primo giudice è a caso.
+- **"Gioca ancora":** il primo giudice è chi ha vinto la partita precedente.
 
 ### 2. Il giudice rivela le carte
 
