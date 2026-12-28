@@ -1,13 +1,20 @@
 import type { GGWave } from 'ggwave'
 
-// Dati trasmessi con suoni udibili. Gli ultrasuoni non passano su molti telefoni.
+export type Style = 'melody' | 'short'
+
 const VOLUME = 40
+/** Oltre i 15 kHz molti altoparlanti sono più deboli. */
+const HIGH_VOLUME = 50
 const FRAME = 1024
 const CODEC_RATE = 48_000
-const PAUSE_MS = 1200
-const MAX_PLAYS = 5
-/** Dopo due tentativi rapidi passa a suoni più lenti, che resistono meglio al rumore. */
-const FAST_PLAYS = 2
+const PAUSE_MS = 800
+
+/** Tentativi in ordine: prima i più gradevoli e brevi, poi quelli che resistono meglio al rumore. */
+const PLAYS: Record<Style, string[]> = {
+  // I dati viaggiano oltre i 15 kHz, quasi inudibili, sotto una melodia.
+  melody: ['ULTRASOUND_FASTEST', 'ULTRASOUND_FAST', 'AUDIBLE_FASTEST', 'AUDIBLE_FAST', 'AUDIBLE_NORMAL'],
+  short: ['AUDIBLE_FASTEST', 'AUDIBLE_FASTEST', 'AUDIBLE_FAST', 'AUDIBLE_NORMAL'],
+}
 
 let context: AudioContext | undefined
 /** Va chiamata da un tocco: i telefoni bloccano i suoni non avviati dall'utente. */
@@ -45,24 +52,43 @@ function loadCodec(sampleRate: number) {
   return codec
 }
 
+const NOTES = [523.25, 659.25, 783.99, 987.77, 1174.66, 987.77, 1318.51, 1567.98]
+
+/** Aggiunge una melodia di campanelle, tutta sotto i 4 kHz: non disturba i dati, che stanno più in alto. */
+function addMelody(samples: Float32Array, rate: number) {
+  const step = samples.length / rate / (NOTES.length + 1.5)
+  NOTES.forEach((note, i) => {
+    const start = Math.floor(i * step * rate)
+    const end = Math.min(samples.length, start + 1.6 * rate)
+    for (let k = start; k < end; k++) {
+      const t = (k - start) / rate
+      const envelope = 0.16 * Math.min(1, t / 0.012) * Math.exp(-4.2 * t)
+      const tone = Math.sin(2 * Math.PI * note * t) + 0.25 * Math.exp(-5 * t) * Math.sin(4 * Math.PI * note * t)
+      samples[k] += envelope * tone
+    }
+  })
+}
+
 /** Ripete il codice via suono finché non viene fermato. */
 export class Speaker {
   private source?: AudioBufferSourceNode
   private stopped = false
 
-  async play(code: number[], onPlay: (count: number, seconds: number) => void): Promise<void> {
+  async play(code: number[], style: Style, onPlay: (count: number, seconds: number, protocol: string) => void): Promise<void> {
     const audio = unlockAudio('play')
     const { gg, instance } = await loadCodec(audio.sampleRate)
-    for (let count = 1; count <= MAX_PLAYS && !this.stopped; count++) {
-      const protocol = count <= FAST_PLAYS ? 'GGWAVE_PROTOCOL_AUDIBLE_FAST' : 'GGWAVE_PROTOCOL_AUDIBLE_NORMAL'
-      const wave = gg.encode(instance, Uint8Array.from(code), gg.ProtocolId[protocol], VOLUME)
+    for (const [i, protocol] of PLAYS[style].entries()) {
+      if (this.stopped) return
+      const isHigh = protocol.startsWith('ULTRASOUND')
+      const wave = gg.encode(instance, Uint8Array.from(code), gg.ProtocolId[`GGWAVE_PROTOCOL_${protocol}`], isHigh ? HIGH_VOLUME : VOLUME)
       const samples = new Float32Array(new Int8Array(wave).buffer) // copia: la libreria riusa la memoria
+      if (isHigh) addMelody(samples, audio.sampleRate)
       const buffer = audio.createBuffer(1, samples.length, audio.sampleRate)
       buffer.copyToChannel(samples, 0)
       const source = (this.source = audio.createBufferSource())
       source.buffer = buffer
       source.connect(audio.destination)
-      onPlay(count, buffer.duration)
+      onPlay(i + 1, buffer.duration, protocol)
       await new Promise(resolve => {
         source.onended = resolve
         source.start()
