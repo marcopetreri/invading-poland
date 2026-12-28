@@ -88,6 +88,8 @@ Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personal
 
 I punti da 1 a 9 si definiscono insieme, uno alla volta e in quest'ordine. Il codice di un punto parte solo quando non ha più domande aperte.
 
+Definiti i punti che toccano le schermate (da 1 a 8), si preparano i mockup con i flussi e le animazioni, da provare sul telefono e rivedere insieme passo per passo. Il codice del gioco parte dopo.
+
 ### 1. Il vincitore diventa giudice
 
 **Definito.** Chi vince un turno è il giudice di quello dopo. Sostituisce la rotazione della v1.
@@ -120,9 +122,19 @@ Casi particolari:
 
 ### 3. Animazioni e transizioni
 
-**Deciso:** poche e semplici, per far capire meglio cosa succede sullo schermo.
+**Definito, da regolare sui mockup.** Un'animazione serve solo se spiega cosa è appena successo.
 
-**Da definire:** quali momenti animare, durata, comportamento con "Riduci movimento" attivo sul telefono.
+1. **Nuovo giudice:** il nome entra in grande e resta finché non inizia il turno.
+2. **Nuova carta nera:** arriva coperta e si gira.
+3. **Carta giocata:** la carta bianca vola verso quella nera.
+4. **Il giudice scopre:** la carta bianca si gira e la frase si completa.
+5. **Il giudice rivela:** la nuova carta nera completata sale dal basso, la precedente scivola in alto, più piccola e scura.
+6. **Vincitore:** la carta vincente viene in primo piano e, dopo circa 1 secondo, compare il nome.
+
+- Tra una schermata e l'altra, una dissolvenza rapida.
+- Durano da 0,2 a 0,5 secondi, tranne la pausa prima del vincitore, e non bloccano mai i tocchi.
+- Con "Riduci movimento" attivo sul telefono diventano semplici dissolvenze.
+- **Pila delle risposte rivelate:** quella attuale è intera, delle ultime due si vedono i bordi, le altre si rileggono scorrendo in alto.
 
 ### 4. Giudice più in risalto
 
