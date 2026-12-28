@@ -138,9 +138,11 @@ Casi particolari:
 
 ### 4. Giudice più in risalto
 
-**Deciso:** deve essere subito chiaro chi è il giudice.
+**Definito.** Deve essere subito chiaro chi è il giudice. Il tavolo resta rosso su tutti i telefoni.
 
-**Da definire:** come mostrarlo sul telefono del giudice e su quelli degli altri.
+- **Martelletto:** sempre accanto al nome del giudice, in alto durante il turno, nella lista dei giocatori e nella classifica.
+- **Fascia in alto,** più grande di adesso, che dice anche cosa sta succedendo: "Giudica Marta", "Marta sta leggendo", "Marta sta scegliendo".
+- **Annuncio a tutto schermo** al cambio: gli altri leggono "Il prossimo giudice è Sara", Sara legge "Tocca a te giudicare".
 
 ### 5. Collegamento: QR e fischi come metodo principale
 
