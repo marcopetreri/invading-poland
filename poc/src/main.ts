@@ -2,22 +2,26 @@ import QRCode from 'qrcode'
 import { Link, type LinkEvents } from './link'
 import { Scanner } from './scanner'
 import * as permissions from './permissions'
-import { decode, fromBase45, toBase45 } from './signal'
-import { beep, Listener, Speaker, unlockAudio, type Style } from './sound'
+import { decode, fromBase45, shorten, toBase45 } from './signal'
+import { beep, Listener, Speaker, unlockAudio } from './sound'
 
 const REACH_MS = 15_000
 const TIP_MS = 12_000
-const TIP_HOST = 'L’altro telefono lo inquadra e risponde con un suono. Tenete i telefoni vicini.'
+const TIP_FACE = 'Mettete i telefoni uno davanti all’altro, a circa 25 cm, con gli schermi che si guardano.'
+const TIP_FACE_SLOW = 'Non riesco a leggere. Alzate la luminosità, allontanate un po’ i telefoni ed evitate i riflessi.'
+const TIP_HOST = 'L’altro telefono lo inquadra e risponde fischiando. Tenete i telefoni vicini.'
 const TIP_HOST_SLOW = 'Non sento la risposta. Avvicinate i telefoni e alzate il volume, oppure leggi il suo QR.'
 const TIP_GUEST = 'Inquadra il QR sullo schermo di chi ospita, a circa 20 cm.'
 const TIP_GUEST_SLOW = 'Non riesco a leggere. Alzate la luminosità, allontana un po’ il telefono ed evita i riflessi.'
-const TIP_ANSWER = 'Alza il volume e tieni il telefono vicino all’altro. Il QR serve solo se il suono non arriva.'
+const TIP_ANSWER = 'Alza il volume e tieni il telefono vicino all’altro. Il QR serve solo se i fischi non arrivano.'
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const seconds = (since: number) => `${((performance.now() - since) / 1000).toFixed(1).replace('.', ',')} s`
 
 type Role = 'host' | 'guest'
+type Mode = 'face' | 'whistle'
 let role: Role = 'host'
+let mode: Mode = 'whistle'
 let players = 0
 /** Cambia a ogni tentativo: gli eventi di quelli precedenti vengono ignorati. */
 let attempt = 0
@@ -163,8 +167,10 @@ async function begin(newRole: Role) {
   endAttempt()
   const mine = attempt
   role = newRole
+  mode = document.querySelector<HTMLInputElement>('[name=mode]:checked')!.value as Mode
   accepted = false
-  unlockAudio(role === 'host' ? 'listen' : 'play')
+  log(mode === 'face' ? 'Modo: faccia a faccia' : 'Modo: QR e fischi')
+  unlockAudio(role === 'host' && mode === 'whistle' ? 'listen' : 'play')
   void keepAwake()
   show('pair')
   for (const id of ['meter', 'repeat', 'read-qr']) el(id).hidden = true
@@ -177,32 +183,40 @@ async function begin(newRole: Role) {
   }
 }
 
-async function waitForGuest(mine: number) {
-  void drawQR(null, 'Attivo il microfono…')
-  step('Consenti l’uso del microfono')
-  let answer: (code: number[] | null, how: string) => void = () => {}
-  const ear = (listener = new Listener())
+async function openMicrophone(onCode: (code: number[]) => void) {
+  const mine = attempt
+  listener = new Listener()
   try {
-    // Prima il microfono: solo dopo un permesso il browser rivela l'indirizzo locale del telefono.
-    await ear.start(
-      code => answer(code, 'sentita'),
+    await listener.start(
+      onCode,
       level => (el('level').style.transform = `scaleX(${Math.min(1, level * 6)})`),
+      understood => understood || log('Fischi sentiti ma non capiti, aspetto la ripetizione'),
     )
+    log('Microfono attivo')
+    return true
   } catch (error) {
     if (mine === attempt) captureError(error, 'Microfono')
-    return
+    return false
   }
-  if (mine !== attempt) return
-  log('Microfono attivo')
+}
+
+async function waitForGuest(mine: number) {
+  let answer: (code: number[] | null, how: string) => void = () => {}
+  // Prima fotocamera o microfono: solo dopo un permesso il browser rivela l'indirizzo locale del telefono.
+  void drawQR(null, mode === 'face' ? 'Attivo la fotocamera…' : 'Attivo il microfono…')
+  step(mode === 'face' ? 'Consenti l’uso della fotocamera' : 'Consenti l’uso del microfono')
+  const ready = await (mode === 'face' ? openCamera('user') : openMicrophone(code => answer(code, 'sentita')))
+  if (!ready || mine !== attempt) return
   startedAt = performance.now()
   void drawQR(null, 'Preparo il codice…')
   const link = await Link.host(eventsFor(mine))
   if (mine !== attempt) return link.close()
   pending = link
   await drawQR(link.code)
-  step('Fai inquadrare questo QR')
-  startTip(TIP_HOST, TIP_HOST_SLOW)
-  el('meter').hidden = el('read-qr').hidden = false
+  step(mode === 'face' ? 'Fai leggere questo QR all’altro telefono' : 'Fai inquadrare questo QR')
+  if (mode === 'face') startTip(TIP_FACE, TIP_FACE_SLOW)
+  else startTip(TIP_HOST, TIP_HOST_SLOW)
+  el('meter').hidden = el('read-qr').hidden = mode === 'face'
   answer = async (code, how) => {
     if (accepted || decode(code)?.kind !== 'answer') return
     accepted = true
@@ -227,10 +241,11 @@ async function waitForGuest(mine: number) {
 async function waitForHost(mine: number) {
   void drawQR(null, 'Inquadra il QR di chi ospita')
   step('Consenti l’uso della fotocamera')
-  if (!(await openCamera()) || mine !== attempt) return
+  if (!(await openCamera(mode === 'face' ? 'user' : 'environment')) || mine !== attempt) return
   startedAt = performance.now()
   step('Cerco il QR di chi ospita')
-  startTip(TIP_GUEST, TIP_GUEST_SLOW)
+  if (mode === 'face') startTip(TIP_FACE, TIP_FACE_SLOW)
+  else startTip(TIP_GUEST, TIP_GUEST_SLOW)
   let session = ''
   onScan = async code => {
     const offer = decode(code)
@@ -243,10 +258,18 @@ async function waitForHost(mine: number) {
       pending = link
       notify(880)
       await drawQR(link.code)
-      step(`QR letto in ${seconds(startedAt)}. Rispondo con il suono…`)
-      startTip(TIP_ANSWER, TIP_ANSWER)
-      el('repeat').hidden = false
-      sing(link.code)
+      const spoken = mode === 'whistle' && shorten(link.code)
+      if (spoken) {
+        step(`QR letto in ${seconds(startedAt)}. Rispondo fischiando…`)
+        startTip(TIP_ANSWER, TIP_ANSWER)
+        el('repeat').hidden = false
+        el('repeat').onclick = () => sing(spoken)
+        sing(spoken)
+      } else {
+        step(`QR letto in ${seconds(startedAt)}. Ora fai leggere questo`)
+        if (mode === 'face') startTip(TIP_FACE, TIP_FACE_SLOW)
+        else el('tip').textContent = 'Questo browser non può rispondere fischiando: chi ospita tocchi “Leggi il suo QR”.'
+      }
     } catch (error) {
       if (mine === attempt) showError('Codice non valido', String(error))
     }
@@ -257,10 +280,8 @@ function sing(code: number[]) {
   speaker?.stop()
   speaker = new Speaker()
   speaker
-    .play(code, document.querySelector<HTMLInputElement>('[name=style]:checked')!.value as Style, (count, duration, protocol) =>
-      log(`Suono ${count} (${protocol}), dura ${duration.toFixed(1).replace('.', ',')} s`),
-    )
-    .catch(error => log(`Suono non riuscito: ${error}`))
+    .play(code, (count, duration) => log(`Fischi ${count}, durano ${duration.toFixed(1).replace('.', ',')} s`))
+    .catch(error => log(`Fischi non riusciti: ${error}`))
 }
 
 function eventsFor(mine: number): LinkEvents {
@@ -423,10 +444,9 @@ el('cancel').onclick = () => {
   show(el('links').childElementCount ? 'connected' : 'home')
 }
 el('flip').onclick = () => void openCamera(scanner.facing === 'user' ? 'environment' : 'user')
-el('repeat').onclick = () => pending && sing(pending.code)
 el('read-qr').onclick = async () => {
   el('read-qr').hidden = true
-  if (await openCamera()) step('Inquadra il QR dell’altro telefono')
+  if (await openCamera('environment')) step('Inquadra il QR dell’altro telefono')
 }
 el('copy').onclick = async () => {
   try {

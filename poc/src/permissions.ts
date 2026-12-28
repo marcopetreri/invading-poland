@@ -54,7 +54,7 @@ export function rows(): Row[] {
     : 'Icona a sinistra dell’indirizzo → Impostazioni sito'
   const list: Row[] = [
     { need: 'camera', title: 'Fotocamera', why: 'Per leggere il QR.', path: inSettings('Fotocamera') },
-    { need: 'microphone', title: 'Microfono', why: 'Solo per chi ospita: ascolta la risposta.', path: inSettings('Microfono') },
+    { need: 'microphone', title: 'Microfono', why: 'Solo per chi ospita, se usate i fischi: ascolta la risposta.', path: inSettings('Microfono') },
   ]
   const why = 'Per raggiungere l’altro telefono. Senza, il collegamento fallisce.'
   if (os === 'android')

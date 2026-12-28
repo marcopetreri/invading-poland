@@ -32,7 +32,7 @@ Senza questi permessi i telefoni non si collegano, e il browser non spiega perch
 | Telefono | Permesso | Dove si attiva | Stato |
 |---|---|---|---|
 | Tutti, chi entra | Fotocamera | Richiesta del browser al primo uso | Confermato |
-| Tutti, chi ospita | Microfono, solo se si adotta QR e suono | Richiesta del browser al primo uso | Confermato |
+| Tutti, chi ospita | Microfono, solo con QR e fischi | Richiesta del browser al primo uso | Confermato |
 | Android 17 o successivo, Chrome | Dispositivi nelle vicinanze ([rete locale](https://developer.android.com/privacy-and-security/local-network-permission)) | Impostazioni → App → Chrome → Autorizzazioni | Confermato dalla prova: senza, errore di rete |
 | Android, Chrome | Accesso alla rete locale per il sito | Richiesta di Chrome, se compare | Da verificare: per WebRTC potrebbe arrivare in una versione futura |
 | iPhone, tutti i browser | Rete locale | Non va chiesto: iOS [non lo richiede alle pagine web](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy) | Secondo Apple; funziona nelle prove con Safari |
@@ -90,14 +90,15 @@ Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personal
 
 ## Implementazione
 
-Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `jsqr` (li legge). WebRTC è quello nativo del browser.
+Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `zxing-wasm` (li legge). WebRTC è quello nativo del browser.
 
 1. **POC del collegamento** (`poc/`), prima di tutto il resto
    - Una pagina senza gioco: due telefoni si collegano faccia a faccia e si scambiano un messaggio. Mostra tempi ed errori.
    - Ha una PR separata, dopo l'unione di quella del piano. Va online su GitHub Pages quando la unisci a `main`.
    - **Esito della prima prova:** il faccia a faccia è macchinoso, fino a 80 secondi. Funziona tra due iPhone con Safari; con Android serve il permesso "Dispositivi nelle vicinanze".
    - **Seconda prova, QR e suono:** chi entra inquadra il QR con la fotocamera posteriore e il suo telefono risponde con un suono di circa 5 secondi, che l'host sente dal microfono. Riserva: l'host legge il QR di risposta. **Esito:** il collegamento riesce, ma il suono è brutto e troppo lungo.
-   - **Terza prova, suono:** due versioni da circa 2,7 secondi, una melodia con i dati quasi inudibili e una semplice udibile. Se una convince, sostituisce il faccia a faccia in tutto il piano.
+   - **Terza prova, suono:** due versioni da circa 2,7 secondi, una melodia con i dati quasi inudibili e una semplice udibile. **Esito:** da iPad ad Android la melodia è passata al primo colpo, da iPhone ad Android solo il suono udibile. Da Android a iPhone il risultato è irregolare.
+   - **Quarta prova, due modi a confronto:** faccia a faccia con il nuovo lettore di QR, oppure QR e fischi. I fischi sono udibili, durano circa 3 secondi e usano un codificatore scritto da noi, che corregge gli errori e somma le ripetizioni. Il modo scelto varrà per tutto il piano.
    - **Ci fermiamo qui e decidiamo insieme:** se il gesto funziona si prosegue, altrimenti si passa alla riserva o si rivede il collegamento.
 2. **Carte** (`scripts/import-cards.ts` → `src/data/cards.it.json`)
    - Collego in sola lettura `TakFog/json-against-humanity-ita` e **controllo licenza e formato prima di usarlo**. La licenza sembra CC BY-NC-SA, ma non l'ho ancora confermata. Se non lo è, mi fermo e te lo dico.
