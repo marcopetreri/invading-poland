@@ -99,6 +99,15 @@ export function encode(description: RTCSessionDescription, session: string): { b
   return { bytes, addresses: addresses.map(a => a.kind) }
 }
 
+/**
+ * La risposta senza indirizzi, per farla stare in un fischio breve: l'host ricava l'indirizzo dai pacchetti che riceve.
+ * Restituisce null se il browser usa credenziali più lunghe del previsto.
+ */
+export function shorten(answer: number[]): number[] | null {
+  const fixed = 1 + SESSION_BYTES + 32
+  return answer[fixed] === 0 ? answer.slice(0, fixed + 1 + 21) : null
+}
+
 /** Restituisce null se i dati non sono un codice di questo gioco. */
 export function decode(bytes: number[] | null): Signal | null {
   if (!bytes?.length || bytes[0] >> 4 !== VERSION || (bytes[0] & 15) > 1) return null

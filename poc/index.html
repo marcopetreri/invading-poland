@@ -17,11 +17,11 @@
         <button id="add" class="primary">Aggiungi giocatore</button>
         <p class="hint">Lo tocca chi ospita la partita.</p>
         <button id="join">Entra</button>
-        <p class="hint">Lo tocca chi si unisce. Alza il volume: il telefono risponderà con un suono.</p>
+        <p class="hint">Lo tocca chi si unisce.</p>
         <fieldset>
-          <legend>Suono di risposta di chi entra</legend>
-          <label><input type="radio" name="style" value="melody" checked /> Melodia, con i dati quasi inudibili</label>
-          <label><input type="radio" name="style" value="short" /> Semplice, con i dati udibili</label>
+          <legend>Modo, uguale sui due telefoni</legend>
+          <label><input type="radio" name="mode" value="whistle" checked /> QR e fischi, con il volume alto</label>
+          <label><input type="radio" name="mode" value="face" /> Faccia a faccia, con due QR</label>
         </fieldset>
         <button id="open-permissions">Permessi del telefono</button>
       </section>
@@ -47,7 +47,7 @@
           <div><i id="level"></i></div>
         </div>
         <video id="camera" playsinline muted autoplay hidden></video>
-        <button id="repeat" hidden>Ripeti il suono</button>
+        <button id="repeat" hidden>Ripeti i fischi</button>
         <button id="read-qr" hidden>Non sente? Leggi il suo QR</button>
         <div class="row">
           <button id="flip" hidden>Usa fotocamera frontale</button>

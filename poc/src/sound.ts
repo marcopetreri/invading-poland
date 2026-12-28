@@ -1,20 +1,8 @@
-import type { GGWave } from 'ggwave'
+import { Ear, RATE, whistle } from './whistle'
 
-export type Style = 'melody' | 'short'
-
-const VOLUME = 40
-/** Oltre i 15 kHz molti altoparlanti sono più deboli. */
-const HIGH_VOLUME = 50
 const FRAME = 1024
-const CODEC_RATE = 48_000
-const PAUSE_MS = 800
-
-/** Tentativi in ordine: prima i più gradevoli e brevi, poi quelli che resistono meglio al rumore. */
-const PLAYS: Record<Style, string[]> = {
-  // I dati viaggiano oltre i 15 kHz, quasi inudibili, sotto una melodia.
-  melody: ['ULTRASOUND_FASTEST', 'ULTRASOUND_FAST', 'AUDIBLE_FASTEST', 'AUDIBLE_FAST', 'AUDIBLE_NORMAL'],
-  short: ['AUDIBLE_FASTEST', 'AUDIBLE_FASTEST', 'AUDIBLE_FAST', 'AUDIBLE_NORMAL'],
-}
+const PAUSE_MS = 700
+const MAX_PLAYS = 6
 
 let context: AudioContext | undefined
 /** Va chiamata da un tocco: i telefoni bloccano i suoni non avviati dall'utente. */
@@ -42,53 +30,21 @@ export function beep(...notes: number[]) {
   })
 }
 
-let codec: Promise<{ gg: GGWave; instance: number }> | undefined
-function loadCodec(sampleRate: number) {
-  codec ??= import('ggwave').then(async ({ default: factory }) => {
-    const gg = await factory({ print: () => {}, printErr: () => {} })
-    const instance = gg.init({ ...gg.getDefaultParameters(), sampleRateInp: CODEC_RATE, sampleRateOut: sampleRate })
-    return { gg, instance }
-  })
-  return codec
-}
-
-const NOTES = [523.25, 659.25, 783.99, 987.77, 1174.66, 987.77, 1318.51, 1567.98]
-
-/** Aggiunge una melodia di campanelle, tutta sotto i 4 kHz: non disturba i dati, che stanno più in alto. */
-function addMelody(samples: Float32Array, rate: number) {
-  const step = samples.length / rate / (NOTES.length + 1.5)
-  NOTES.forEach((note, i) => {
-    const start = Math.floor(i * step * rate)
-    const end = Math.min(samples.length, start + 1.6 * rate)
-    for (let k = start; k < end; k++) {
-      const t = (k - start) / rate
-      const envelope = 0.16 * Math.min(1, t / 0.012) * Math.exp(-4.2 * t)
-      const tone = Math.sin(2 * Math.PI * note * t) + 0.25 * Math.exp(-5 * t) * Math.sin(4 * Math.PI * note * t)
-      samples[k] += envelope * tone
-    }
-  })
-}
-
-/** Ripete il codice via suono finché non viene fermato. */
+/** Fischia il codice, e lo ripete finché non viene fermato. */
 export class Speaker {
   private source?: AudioBufferSourceNode
   private stopped = false
 
-  async play(code: number[], style: Style, onPlay: (count: number, seconds: number, protocol: string) => void): Promise<void> {
+  async play(code: number[], onPlay: (count: number, seconds: number) => void): Promise<void> {
     const audio = unlockAudio('play')
-    const { gg, instance } = await loadCodec(audio.sampleRate)
-    for (const [i, protocol] of PLAYS[style].entries()) {
-      if (this.stopped) return
-      const isHigh = protocol.startsWith('ULTRASOUND')
-      const wave = gg.encode(instance, Uint8Array.from(code), gg.ProtocolId[`GGWAVE_PROTOCOL_${protocol}`], isHigh ? HIGH_VOLUME : VOLUME)
-      const samples = new Float32Array(new Int8Array(wave).buffer) // copia: la libreria riusa la memoria
-      if (isHigh) addMelody(samples, audio.sampleRate)
-      const buffer = audio.createBuffer(1, samples.length, audio.sampleRate)
-      buffer.copyToChannel(samples, 0)
+    const samples = whistle(code, audio.sampleRate)
+    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate)
+    buffer.copyToChannel(samples, 0)
+    for (let count = 1; count <= MAX_PLAYS && !this.stopped; count++) {
       const source = (this.source = audio.createBufferSource())
       source.buffer = buffer
       source.connect(audio.destination)
-      onPlay(i + 1, buffer.duration, protocol)
+      onPlay(count, buffer.duration)
       await new Promise(resolve => {
         source.onended = resolve
         source.start()
@@ -103,11 +59,11 @@ export class Speaker {
   }
 }
 
-// Porta l'audio a 48 kHz in modo continuo. ggwave saprebbe farlo da sola, ma a blocchi piccoli perde il segnale.
+// Porta l'audio alla frequenza attesa dal lettore di fischi, qualunque sia quella del telefono.
 const WORKLET = `registerProcessor('tap', class extends AudioWorkletProcessor {
   buffer = new Float32Array(${FRAME}); used = 0; last = 0; at = 0
   process([[input]]) {
-    const step = sampleRate / ${CODEC_RATE}
+    const step = sampleRate / ${RATE}
     if (input) for (const sample of input) {
       for (; this.at < 1; this.at += step) {
         this.buffer[this.used++] = this.last + (sample - this.last) * this.at
@@ -121,13 +77,14 @@ const WORKLET = `registerProcessor('tap', class extends AudioWorkletProcessor {
 })`
 let worklet: Promise<void> | undefined
 
-/** Ascolta dal microfono i codici inviati da un altro telefono. */
+/** Ascolta dal microfono i codici fischiati da un altro telefono. */
 export class Listener {
   private stream?: MediaStream
   private nodes: AudioNode[] = []
   private stopped = false
+  private readonly ear = new Ear()
 
-  async start(onCode: (code: number[]) => void, onLevel: (level: number) => void) {
+  async start(onCode: (code: number[]) => void, onLevel: (level: number) => void, onAttempt: (understood: boolean) => void) {
     const audio = unlockAudio('listen')
     // I filtri pensati per la voce cancellerebbero il segnale.
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -137,15 +94,15 @@ export class Listener {
     this.stream = stream
     if (this.stopped) return this.stop()
     worklet ??= audio.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })))
-    const [{ gg, instance }] = await Promise.all([loadCodec(audio.sampleRate), worklet])
+    await worklet
     if (this.stopped) return
     const source = audio.createMediaStreamSource(stream)
     const tap = new AudioWorkletNode(audio, 'tap')
     tap.port.onmessage = ({ data }: MessageEvent<Float32Array<ArrayBuffer>>) => {
       if (this.stopped) return
       onLevel(Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length))
-      const found = gg.decode(instance, new Int8Array(data.buffer))
-      if (found.length) onCode([...new Uint8Array(new Int8Array(found).buffer)])
+      const code = this.ear.push(data, onAttempt)
+      if (code) onCode(code)
     }
     source.connect(tap)
     tap.connect(audio.destination) // non emette nulla, ma alcuni browser fermano i nodi scollegati
