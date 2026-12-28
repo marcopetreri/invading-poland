@@ -17,7 +17,17 @@
         <button id="add" class="primary">Aggiungi giocatore</button>
         <p class="hint">Lo tocca chi ospita la partita.</p>
         <button id="join">Entra</button>
-        <p class="hint">Lo tocca chi si unisce.</p>
+        <p class="hint">Lo tocca chi si unisce. Alza il volume: il telefono risponderà con un suono.</p>
+        <button id="open-permissions">Permessi del telefono</button>
+      </section>
+
+      <section id="permissions" hidden>
+        <h1 id="permissions-title"></h1>
+        <p id="permissions-text"></p>
+        <ul id="needs"></ul>
+        <p class="hint">Servono anche lo stesso Wi-Fi, che non sia per ospiti, e nessuna VPN attiva.</p>
+        <button id="proceed" class="primary"></button>
+        <button id="permissions-home">Torna all’inizio</button>
       </section>
 
       <section id="pair" hidden>
@@ -27,9 +37,15 @@
         </div>
         <p id="step" role="status"></p>
         <p id="tip" class="hint"></p>
-        <video id="camera" playsinline muted autoplay></video>
+        <div id="meter" hidden>
+          <span>Microfono</span>
+          <div><i id="level"></i></div>
+        </div>
+        <video id="camera" playsinline muted autoplay hidden></video>
+        <button id="repeat" hidden>Ripeti il suono</button>
+        <button id="read-qr" hidden>Non sente? Leggi il suo QR</button>
         <div class="row">
-          <button id="flip">Usa fotocamera posteriore</button>
+          <button id="flip" hidden>Usa fotocamera frontale</button>
           <button id="cancel">Annulla</button>
         </div>
       </section>
@@ -53,6 +69,15 @@
       </details>
     </main>
 
+    <template id="need-row">
+      <li>
+        <strong class="title"></strong>
+        <span class="badge"></span>
+        <p class="why"></p>
+        <p class="path hint"></p>
+        <button class="ask">Chiedi il permesso</button>
+      </li>
+    </template>
     <template id="link-card">
       <li>
         <div class="heart" aria-hidden="true"></div>

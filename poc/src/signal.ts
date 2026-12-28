@@ -1,4 +1,4 @@
-// Riduce i dati di connessione WebRTC al minimo che sta in un QR piccolo, e li ricostruisce.
+// Riduce i dati di connessione WebRTC al minimo che sta in un QR piccolo o in un suono breve, e li ricostruisce.
 // I valori generati dal browser (credenziali ICE, impronta DTLS) non vengono mai modificati.
 
 export type Kind = 'offer' | 'answer'
@@ -18,7 +18,8 @@ interface Address {
   port: number
 }
 
-const VERSION = 1
+const VERSION = 2
+const SESSION_BYTES = 2
 const MAX_ADDRESSES = 3
 const SIZE: Record<AddressKind, number> = { ipv4: 4, ipv6: 16, mdns: 16 }
 const KINDS: AddressKind[] = ['ipv4', 'ipv6', 'mdns']
@@ -72,13 +73,19 @@ function localAddresses(sdp: string): Address[] {
 }
 
 export const sessionOf = (sdp: string) =>
-  field(sdp, /^a=fingerprint:sha-256 (\S+)/im).replaceAll(':', '').slice(0, 8).toLowerCase()
+  field(sdp, /^a=fingerprint:sha-256 (\S+)/im).replaceAll(':', '').slice(0, SESSION_BYTES * 2).toLowerCase()
 
-export function encode(description: RTCSessionDescription, session: string): { text: string; addresses: AddressKind[] } {
+// Chrome e Safari usano credenziali di 4 + 24 caratteri base64: così stanno in 21 byte invece di 30.
+function packCredentials(ufrag: string, pwd: string): number[] {
+  if (/^[A-Za-z0-9+/]{4}$/.test(ufrag) && /^[A-Za-z0-9+/]{24}$/.test(pwd))
+    return [0, ...[...atob(ufrag + pwd)].map(c => c.charCodeAt(0))]
+  const text = new TextEncoder()
+  return [ufrag.length, ...text.encode(ufrag), pwd.length, ...text.encode(pwd)]
+}
+
+export function encode(description: RTCSessionDescription, session: string): { bytes: number[]; addresses: AddressKind[] } {
   const { sdp } = description
   const kind = description.type as Kind
-  const ufrag = new TextEncoder().encode(field(sdp, /^a=ice-ufrag:(\S+)/m))
-  const pwd = new TextEncoder().encode(field(sdp, /^a=ice-pwd:(\S+)/m))
   const fingerprint = unhex(field(sdp, /^a=fingerprint:sha-256 (\S+)/im).replaceAll(':', ''))
   const addresses = localAddresses(sdp)
   if (kind === 'offer' && addresses.length === 0) throw new Error('Il telefono non ha indirizzi di rete utilizzabili')
@@ -86,17 +93,15 @@ export function encode(description: RTCSessionDescription, session: string): { t
     VERSION * 16 + (kind === 'offer' ? 0 : 1),
     ...(kind === 'answer' ? unhex(session) : []), // nell'offerta si ricava dall'impronta
     ...fingerprint,
-    ufrag.length, ...ufrag,
-    pwd.length, ...pwd,
+    ...packCredentials(field(sdp, /^a=ice-ufrag:(\S+)/m), field(sdp, /^a=ice-pwd:(\S+)/m)),
     ...addresses.flatMap(a => [KINDS.indexOf(a.kind), ...a.bytes, a.port >> 8, a.port & 255]),
   ]
-  return { text: toBase45(bytes), addresses: addresses.map(a => a.kind) }
+  return { bytes, addresses: addresses.map(a => a.kind) }
 }
 
-/** Restituisce null se il testo non è un codice di questo gioco. */
-export function decode(text: string): Signal | null {
-  const bytes = fromBase45(text)
-  if (!bytes || bytes[0] >> 4 !== VERSION || (bytes[0] & 15) > 1) return null
+/** Restituisce null se i dati non sono un codice di questo gioco. */
+export function decode(bytes: number[] | null): Signal | null {
+  if (!bytes?.length || bytes[0] >> 4 !== VERSION || (bytes[0] & 15) > 1) return null
   const kind: Kind = (bytes[0] & 15) === 0 ? 'offer' : 'answer'
   let at = 1
   const take = (n: number) => {
@@ -104,10 +109,12 @@ export function decode(text: string): Signal | null {
     return bytes.slice(at, (at += n))
   }
   try {
-    const answered = kind === 'answer' ? hex(take(4)) : ''
+    const answered = kind === 'answer' ? hex(take(SESSION_BYTES)) : ''
     const fingerprint = take(32)
-    const ufrag = String.fromCharCode(...take(take(1)[0]))
-    const pwd = String.fromCharCode(...take(take(1)[0]))
+    const length = take(1)[0]
+    const compact = length === 0 ? btoa(String.fromCharCode(...take(21))) : ''
+    const ufrag = compact ? compact.slice(0, 4) : String.fromCharCode(...take(length))
+    const pwd = compact ? compact.slice(4) : String.fromCharCode(...take(take(1)[0]))
     // Finiscono in righe SDP: accetto solo i caratteri previsti dallo standard ICE.
     if (!/^[\w+/-]{4,}$/.test(ufrag) || !/^[\w+/-]{22,}$/.test(pwd)) return null
     const addresses: Address[] = []
@@ -118,19 +125,11 @@ export function decode(text: string): Signal | null {
       const [hi, lo] = take(2)
       addresses.push({ kind: type, bytes: raw, port: hi * 256 + lo })
     }
-    const sdp = [
-      'v=0', 'o=- 1 1 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0',
-      'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
-      `a=ice-ufrag:${ufrag}`, `a=ice-pwd:${pwd}`,
-      `a=fingerprint:sha-256 ${fingerprint.map(b => hex([b]).toUpperCase()).join(':')}`,
-      `a=setup:${kind === 'offer' ? 'actpass' : 'active'}`,
-      'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144',
-      ...addresses.map((a, i) => `a=candidate:${i + 1} 1 udp ${2122260223 - i * 256} ${formatAddress(a)} ${a.port} typ host`),
-      'a=end-of-candidates', '',
-    ].join('\r\n')
+    const lines = addresses.map(a => ({ host: formatAddress(a), port: a.port }))
+    const sdp = buildSdp(kind, ufrag, pwd, fingerprint, lines)
     return {
       kind,
-      session: kind === 'offer' ? hex(fingerprint.slice(0, 4)) : answered,
+      session: kind === 'offer' ? hex(fingerprint.slice(0, SESSION_BYTES)) : answered,
       description: { type: kind, sdp },
       addresses: addresses.map(a => a.kind),
     }
@@ -139,10 +138,29 @@ export function decode(text: string): Signal | null {
   }
 }
 
+function buildSdp(kind: Kind, ufrag: string, pwd: string, fingerprint: number[], hosts: { host: string; port: number }[]) {
+  return [
+    'v=0', 'o=- 1 1 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
+    `a=ice-ufrag:${ufrag}`, `a=ice-pwd:${pwd}`,
+    `a=fingerprint:sha-256 ${fingerprint.map(b => hex([b]).toUpperCase()).join(':')}`,
+    `a=setup:${kind === 'offer' ? 'actpass' : 'active'}`,
+    'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144',
+    ...hosts.map((a, i) => `a=candidate:${i + 1} 1 udp ${2122260223 - i * 256} ${a.host} ${a.port} typ host`),
+    'a=end-of-candidates', '',
+  ].join('\r\n')
+}
+
+/** Risposta finta verso un indirizzo locale: serve solo a far partire dei pacchetti. */
+export const probeAnswer = (host: string): RTCSessionDescriptionInit => ({
+  type: 'answer',
+  sdp: buildSdp('answer', 'prova', 'prova'.repeat(5), Array(32).fill(1), [{ host, port: 9 }]),
+})
+
 // Base45 (RFC 9285): usa solo i caratteri del modo alfanumerico dei QR, che così restano più piccoli.
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:'
 
-function toBase45(bytes: number[]): string {
+export function toBase45(bytes: number[]): string {
   let out = ''
   for (let i = 0; i < bytes.length; i += 2) {
     const pair = i + 1 < bytes.length
@@ -155,7 +173,7 @@ function toBase45(bytes: number[]): string {
   return out
 }
 
-function fromBase45(text: string): number[] | null {
+export function fromBase45(text: string): number[] | null {
   const out: number[] = []
   if (!text || text.length % 3 === 1) return null
   for (let i = 0; i < text.length; i += 3) {

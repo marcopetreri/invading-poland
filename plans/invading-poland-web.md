@@ -31,7 +31,8 @@ Senza questi permessi i telefoni non si collegano, e il browser non spiega perch
 
 | Telefono | Permesso | Dove si attiva | Stato |
 |---|---|---|---|
-| Tutti | Fotocamera | Richiesta del browser al primo uso | Confermato |
+| Tutti, chi entra | Fotocamera | Richiesta del browser al primo uso | Confermato |
+| Tutti, chi ospita | Microfono, solo se si adotta QR e suono | Richiesta del browser al primo uso | Da provare su telefoni veri |
 | Android 17 o successivo, Chrome | Dispositivi nelle vicinanze ([rete locale](https://developer.android.com/privacy-and-security/local-network-permission)) | Impostazioni → App → Chrome → Autorizzazioni | Confermato dalla prova: senza, errore di rete |
 | Android, Chrome | Accesso alla rete locale per il sito | Richiesta di Chrome, se compare | Da verificare: per WebRTC potrebbe arrivare in una versione futura |
 | iPhone, Chrome | Rete locale | Impostazioni → App → Chrome | Da verificare |
@@ -42,7 +43,7 @@ Servono anche lo stesso Wi-Fi, non per ospiti, e nessuna VPN attiva.
 **Richiesta attiva.** Una pagina web non può aprire le impostazioni del telefono né attivare un permesso da sola: può solo far comparire la richiesta, quando il sistema lo consente.
 
 - **Fotocamera:** l'app la chiede dopo un tocco, spiegando prima a cosa serve.
-- **Rete locale su Android:** prima del collegamento l'app prova a contattare un indirizzo locale, così Chrome dovrebbe mostrare la richiesta. È da verificare su telefoni veri.
+- **Rete locale su Android:** prima del collegamento l'app prova a contattare un indirizzo locale, così Chrome mostra la richiesta. Provato in Chromium 159 su computer: compare solo se all'indirizzo risponde qualcosa, quindi l'app contatta il router. Da verificare su Android.
 - **Rete locale su iPhone con Chrome:** la richiesta la decide iOS al primo tentativo. Se è stata negata, si riattiva solo dalle impostazioni.
 
 **Schermata di aiuto "Permessi".** Riconosce telefono e browser e mostra solo i passaggi che servono.
@@ -95,6 +96,8 @@ Stack: Vite, React, TypeScript, Vitest, `qrcode` (crea i QR), `jsqr` (li legge).
 1. **POC del collegamento** (`poc/`), prima di tutto il resto
    - Una pagina senza gioco: due telefoni si collegano faccia a faccia e si scambiano un messaggio. Mostra tempi ed errori.
    - Ha una PR separata, dopo l'unione di quella del piano. Va online su GitHub Pages quando la unisci a `main`.
+   - **Esito della prima prova:** il faccia a faccia è macchinoso, fino a 80 secondi. Funziona tra due iPhone con Safari; con Android serve il permesso "Dispositivi nelle vicinanze".
+   - **Seconda prova, QR e suono:** chi entra inquadra il QR con la fotocamera posteriore e il suo telefono risponde con un suono di circa 5 secondi, che l'host sente dal microfono. Riserva: l'host legge il QR di risposta. Se convince, sostituisce il faccia a faccia in tutto il piano.
    - **Ci fermiamo qui e decidiamo insieme:** se il gesto funziona si prosegue, altrimenti si passa alla riserva o si rivede il collegamento.
 2. **Carte** (`scripts/import-cards.ts` → `src/data/cards.it.json`)
    - Collego in sola lettura `TakFog/json-against-humanity-ita` e **controllo licenza e formato prima di usarlo**. La licenza sembra CC BY-NC-SA, ma non l'ho ancora confermata. Se non lo è, mi fermo e te lo dico.
