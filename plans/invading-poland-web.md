@@ -106,18 +106,17 @@ Casi particolari:
 
 ### 2. Il giudice rivela le carte
 
-**Deciso.** È il giudice a scandire il ritmo, come nel gioco di carte: le risate devono avere il giusto tempismo.
+**Definito.** È il giudice a scandire il ritmo, come nel gioco di carte: le risate devono avere il giusto tempismo.
 
 1. Quando tutti hanno giocato, le risposte arrivano sul telefono del giudice, coperte e mescolate.
 2. Il giudice ne scopre una alla volta, nell'ordine che vuole. La vede solo lui, e la sua frase nera si completa.
-3. La legge ad alta voce, poi con un tocco la rivela agli altri: solo allora la frase si completa anche sui loro telefoni.
+3. La legge ad alta voce, poi con un tocco la rivela agli altri: solo allora compare completata anche sui loro telefoni. Deve farlo prima di scoprire la prossima.
 4. Il giudice sceglie la migliore solo dopo averle scoperte tutte. Quelle scoperte restano visibili a lui, per rileggerle.
 
-- **Gli altri giocatori** vedono solo la frase nera e la risposta che il giudice sta rivelando, mai l'elenco delle risposte.
+- **Gli altri giocatori** vedono solo le risposte già rivelate, come carte nere completate che si accumulano. Quando ne viene rivelata una nuova, la precedente scivola in alto e passa in secondo piano. Non vedono mai quelle ancora da rivelare.
+- **Fine turno:** si vedono la risposta vincente e le altre, tutte con i nomi.
 - **Risposte da due o più carte:** un solo tocco, e le carte si scoprono una dopo l'altra, a circa mezzo secondo.
 - **Segretezza:** il testo di una risposta arriva al giudice quando la scopre e agli altri quando la rivela, non prima.
-
-**Da definire:** se la risposta rivelata sparisce quando il giudice passa alla prossima; se rivelarla agli altri è obbligatorio per proseguire; se a fine turno si vedono ancora le altre risposte con i nomi.
 
 ### 3. Animazioni e transizioni
 
