@@ -197,9 +197,17 @@ Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/s
 
 ### 7. Icone
 
-**Deciso:** icone per risparmiare spazio, dove è possibile e dove ha senso, senza esagerare.
+**Definito, da giudicare sui mockup.** Un'icona sostituisce il testo solo se si capisce al volo e se sbagliare tocco non fa danni.
 
-**Da definire:** quali testi diventano icone, quali hanno icona e testo, quali restano solo testo.
+- **Solo icona:**
+  - "Giocatori", in alto sul tavolo: due sagome.
+  - "Ha giocato": una spunta. "Sta scegliendo": tre puntini che si muovono.
+  - "3 punti", nelle liste: 3 e una piccola carta nera.
+  - "Siete in 4. Si gioca da 3 a 10", nella stanza: due sagome e "4/10".
+  - "Chiudi la stanza": una porta nell'angolo, con la conferma scritta come adesso.
+- **Icona e testo:** la fascia del giudice, "Non risponde", "Usa due QR" e "Torna ai suoni".
+- **Solo testo:** i pulsanti grandi, i messaggi, le conferme, l'aiuto sui permessi, "Permessi del telefono" e "Crediti".
+- **Stile:** disegnate apposta, piene e semplici, in bianco e nero come le carte. Niente emoji, che cambiano da un telefono all'altro. Chi usa la lettura dello schermo sente comunque il testo.
 
 ### 8. Carta nera animata nella schermata iniziale
 
