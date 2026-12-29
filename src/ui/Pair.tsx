@@ -1,11 +1,11 @@
-import QRCode from 'qrcode'
 import { useEffect, useRef, useState } from 'react'
 import type { Link } from '../net/link'
 import { Pairing, type PairingState, type Role } from '../net/pairing'
-import { toBase45, type Reply } from '../net/signal'
+import type { Reply } from '../net/signal'
 import { unlockAudio } from '../net/sound'
 import { Button, Screen } from './parts'
 import { Details, markSeen, Permissions, shouldAskFirst } from './Permissions'
+import { QR } from './QR'
 
 const MODES: [Reply, string][] = [
   ['qr', 'Faccia a faccia'],
@@ -146,14 +146,4 @@ function Connect({ role, title, onLink, onBack }: Props) {
       <Details />
     </Screen>
   )
-}
-
-function QR({ code }: { code: number[] }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const element = canvas.current!
-    void QRCode.toCanvas(element, toBase45(code), { margin: 3, scale: 12, errorCorrectionLevel: 'L' })
-    element.removeAttribute('style') // la dimensione la decide il CSS
-  }, [code])
-  return <canvas ref={canvas} role="img" aria-label="Codice QR da far leggere all’altro telefono" />
 }

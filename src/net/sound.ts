@@ -3,6 +3,8 @@ import { Ear, RATE, whistle } from './whistle'
 const FRAME = 1024
 const PAUSE_MS = 700
 const MAX_PLAYS = 6
+/** Il più forte possibile senza far gracchiare l'altoparlante. */
+const PEAK = 0.85
 
 let context: AudioContext | undefined
 /** Va chiamata da un tocco: i telefoni bloccano i suoni non avviati dall'utente. */
@@ -59,6 +61,30 @@ export class Speaker {
   }
 }
 
+/** Suona dei campioni una volta. La promessa finisce insieme al suono, anche se viene fermato. */
+export class Player {
+  private source?: AudioBufferSourceNode
+
+  async play(paint: (rate: number) => Float32Array<ArrayBuffer>): Promise<void> {
+    const audio = unlockAudio('play')
+    const samples = paint(audio.sampleRate)
+    const loudest = samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate)
+    buffer.copyToChannel(samples.map(x => (x / loudest) * PEAK), 0)
+    const source = (this.source = audio.createBufferSource())
+    source.buffer = buffer
+    source.connect(audio.destination)
+    await new Promise(resolve => {
+      source.onended = resolve
+      source.start()
+    })
+  }
+
+  stop() {
+    this.source?.stop()
+  }
+}
+
 // Porta l'audio alla frequenza attesa dal lettore di fischi, qualunque sia quella del telefono.
 const WORKLET = `registerProcessor('tap', class extends AudioWorkletProcessor {
   buffer = new Float32Array(${FRAME}); used = 0; last = 0; at = 0
@@ -77,14 +103,13 @@ const WORKLET = `registerProcessor('tap', class extends AudioWorkletProcessor {
 })`
 let worklet: Promise<void> | undefined
 
-/** Ascolta dal microfono i codici fischiati da un altro telefono. */
-export class Listener {
+/** Dà i campioni del microfono, alla frequenza `RATE`. */
+export class Microphone {
   private stream?: MediaStream
   private nodes: AudioNode[] = []
   private stopped = false
-  private readonly ear = new Ear()
 
-  async start(onCode: (code: number[]) => void, onLevel: (level: number) => void, onAttempt: (understood: boolean) => void) {
+  async start(onSamples: (samples: Float32Array<ArrayBuffer>) => void) {
     const audio = unlockAudio('listen')
     // I filtri pensati per la voce cancellerebbero il segnale.
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -98,12 +123,7 @@ export class Listener {
     if (this.stopped) return
     const source = audio.createMediaStreamSource(stream)
     const tap = new AudioWorkletNode(audio, 'tap')
-    tap.port.onmessage = ({ data }: MessageEvent<Float32Array<ArrayBuffer>>) => {
-      if (this.stopped) return
-      onLevel(Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length))
-      const code = this.ear.push(data, onAttempt)
-      if (code) onCode(code)
-    }
+    tap.port.onmessage = ({ data }: MessageEvent<Float32Array<ArrayBuffer>>) => this.stopped || onSamples(data)
     source.connect(tap)
     tap.connect(audio.destination) // non emette nulla, ma alcuni browser fermano i nodi scollegati
     this.nodes = [source, tap]
@@ -113,5 +133,23 @@ export class Listener {
     this.stopped = true
     this.stream?.getTracks().forEach(t => t.stop())
     this.nodes.forEach(node => node.disconnect())
+  }
+}
+
+/** Ascolta dal microfono i codici fischiati da un altro telefono. */
+export class Listener {
+  private readonly microphone = new Microphone()
+  private readonly ear = new Ear()
+
+  start(onCode: (code: number[]) => void, onLevel: (level: number) => void, onAttempt: (understood: boolean) => void) {
+    return this.microphone.start(samples => {
+      onLevel(Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length))
+      const code = this.ear.push(samples, onAttempt)
+      if (code) onCode(code)
+    })
+  }
+
+  stop() {
+    this.microphone.stop()
   }
 }

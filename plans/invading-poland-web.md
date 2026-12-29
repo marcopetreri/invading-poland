@@ -86,8 +86,155 @@ Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personal
 
 ## Previsto per la v2
 
-- **Suono di collegamento:** fischi più belli e più corti.
+I punti da 1 a 8 si definiscono insieme, uno alla volta e in quest'ordine. Il codice di un punto parte solo quando non ha più domande aperte.
+
+Definiti i punti che toccano le schermate (da 1 a 8), si preparano i mockup con i flussi e le animazioni, da provare sul telefono e rivedere insieme passo per passo. Il codice del gioco parte dopo.
+
+**Revisione dei mockup:** visti tutti gli otto passi: Home, Stanza, Entrare, Rispondere, Giudicare, Ascoltare, Vincitore e Imprevisti.
+
+### 1. Il vincitore diventa giudice
+
+**Definito.** Chi vince un turno è il giudice di quello dopo. Sostituisce la rotazione della v1.
+
+1. Il giudice sceglie la risposta migliore e tutti vedono chi ha vinto e chi ha scritto le altre.
+2. Lo stesso giudice chiude il turno quando vuole.
+3. Tutti i telefoni annunciano il nuovo giudice.
+4. Il nuovo giudice inizia il turno quando è pronto. Solo allora compare la nuova carta nera.
+
+Casi particolari:
+- **Turno annullato:** tutti vedono un avviso con il motivo e il nuovo giudice. Le carte bianche giocate tornano in mano a chi le aveva giocate. Succede solo se chi ospita salta o toglie il giudice, oppure tutti quelli che dovevano rispondere.
+- **Pesca del nuovo giudice:** serve dopo un turno annullato o se il vincitore è scollegato o uscito. È a caso tra i giocatori collegati, escluso chi era giudice nel turno appena finito.
+- **Giudice che non risponde:** chi ospita può far pescare un altro giudice. Se ha già scelto e non chiude il turno, chi ospita può chiuderlo al suo posto. Così la partita non si blocca.
+- **Prima partita:** il primo giudice è a caso.
+- **"Gioca ancora":** il primo giudice è chi ha vinto la partita precedente.
+
+### 2. Il giudice rivela le carte
+
+**Definito.** È il giudice a scandire il ritmo, come nel gioco di carte: le risate devono avere il giusto tempismo.
+
+1. Quando tutti hanno giocato, le risposte arrivano sul telefono del giudice, coperte e mescolate.
+2. Il giudice ne scopre una alla volta, nell'ordine che vuole. La vede solo lui, e la sua frase nera si completa.
+3. La legge ad alta voce, poi con un tocco la rivela agli altri: solo allora compare completata anche sui loro telefoni. Deve farlo prima di scoprire la prossima.
+4. Il giudice sceglie la migliore solo dopo averle scoperte tutte. Quelle scoperte restano visibili a lui, per rileggerle.
+
+- **Gli altri giocatori** vedono solo le risposte già rivelate, come carte nere completate che si accumulano. Quando ne viene rivelata una nuova, la precedente scivola in alto e passa in secondo piano. Non vedono mai quelle ancora da rivelare.
+- **Fine turno:** si vedono la risposta vincente e le altre, tutte con i nomi.
+- **Risposte da due o più carte:** un solo tocco, e le carte si scoprono una dopo l'altra, a circa mezzo secondo.
+- **Segretezza:** il testo di una risposta arriva al giudice quando la scopre e agli altri quando la rivela, non prima.
+
+### 3. Animazioni e transizioni
+
+**Definito, da regolare sui mockup.** Un'animazione serve solo se spiega cosa è appena successo.
+
+1. **Nuovo giudice:** il nome entra in grande e resta finché non inizia il turno.
+2. **Nuova carta nera:** arriva coperta e si gira.
+3. **Carta giocata:** la carta bianca vola verso quella nera.
+4. **Il giudice scopre:** la carta bianca si gira e la frase si completa.
+5. **Il giudice rivela:** la nuova carta nera completata sale dal basso, la precedente scivola in alto, più piccola e scura.
+6. **Vincitore:** la carta vincente viene in primo piano e, dopo circa 1 secondo, compare il nome.
+
+- Tra una schermata e l'altra, una dissolvenza rapida.
+- Durano da 0,2 a 0,5 secondi, tranne la pausa prima del vincitore, e non bloccano mai i tocchi.
+- Con "Riduci movimento" attivo sul telefono diventano semplici dissolvenze.
+- **Pila delle risposte rivelate:** quella attuale è intera, delle ultime due si vedono i bordi, le altre si rileggono scorrendo in alto.
+
+### 4. Giudice più in risalto
+
+**Definito.** Deve essere subito chiaro chi è il giudice. Il tavolo resta rosso su tutti i telefoni.
+
+- **Martelletto:** sempre accanto al nome del giudice, in alto durante il turno, nella lista dei giocatori e nella classifica.
+- **Fascia bianca in alto,** da bordo a bordo e più grande di adesso, che dice anche cosa sta succedendo: "Giudica Marta", "Marta sta leggendo", "Marta sta scegliendo".
+- **Annuncio a tutto schermo** al cambio: gli altri leggono "Il prossimo giudice è Sara", Sara legge "Tocca a te giudicare".
+
+### 5. Collegamento: QR e fischi come metodo principale
+
+**Definito, da provare sui telefoni veri.**
+
+- "QR e fischi" è il metodo normale: chi entra inquadra il QR e il suo telefono fischia, senza scegliere niente.
+- **"Due QR" è la riserva** e prende il posto di "Faccia a faccia". La attiva solo chi ospita, con un pulsante nella stanza, e tutti e due usano la fotocamera posteriore:
+  1. Chi entra inquadra il QR di chi ospita, che avvisa da solo il telefono di non suonare.
+  2. Sul telefono di chi entra compare il QR di risposta.
+  3. Chi ospita lo inquadra, come un biglietto. La sua fotocamera è già accesa, quindi non tocca niente.
+- Spariscono l'interruttore tra i due modi, "Leggi il suo QR" e l'uso della fotocamera frontale.
+- Una volta attivata, la riserva resta attiva per i giocatori successivi, finché chi ospita non torna ai fischi.
+- **Suggerimento a chi ospita:** "Stanza rumorosa o volume basso? Usa due QR", sempre visibile ma discreto. Va in evidenza se il telefono sente dei fischi e non li capisce per due volte.
+- **Suggerimento a chi entra:** dopo tre suoni senza collegamento il telefono si ferma e mostra "Riprova", con il messaggio "Non ci sentiamo. Alza il volume, oppure chiedi a chi ospita di toccare Usa due QR".
+- **Pausa di 1,5 secondi** tra un suono e l'altro, invece degli 0,7 di adesso, per non stordire le persone. Ogni tanto è di 3 secondi: il perché è nel punto 6.
+- **Al posto della barra del microfono,** un cerchietto con l'icona del microfono: fermo quando aspetta, pulsa quando sente il suono, diventa una spunta quando lo ha capito.
+- **Quattro suoni al posto dei fischi di oggi:** droide, Game Boy, codec e modem, da circa 2 secondi l'uno. Per ora si usano solo questi.
+- **Il suono è a caso e lo dice il QR:** chi entra non sceglie niente, e il telefono di chi ospita sa già quale suono aspettarsi.
+- **Com'è fatto ogni suono:** parti pulite e sempre uguali, che lo fanno riconoscere, intervallate a gruppetti di note che sono i dati. Sono "in stile" e rifatti da zero: niente registrazioni o melodie di film e giochi.
+
+**Pagina di prova:** il collegamento nuovo si prova da solo su [`/try/`](https://marcopetreri.github.io/invading-poland/try/), senza cambiare il gioco. Si può ospitare, entrare, scegliere il suono e forzare la versione lunga. "Prova solo i suoni" conta quanti suoni si capiscono su 10 e non richiede il Wi-Fi. Quando va bene sui telefoni veri, lo stesso codice passa nel gioco e la pagina si toglie. I suoni sono in [`src/net/sounds`](../src/net/sounds).
+
+**Da tenere presente:** i suoni sono così corti perché portano solo 20 byte. Per riuscirci bisogna modificare i dati di connessione generati dal browser, cosa che Chrome ha annunciato di voler bloccare. Se la modifica non è possibile, il gioco passa da solo a una versione più lunga, circa il doppio.
+
+**Da provare sui telefoni veri:**
+- I quattro suoni, anche con voci forti vicine. Nelle simulazioni droide, codec e modem passano quasi sempre entro il secondo ascolto. Il Game Boy fatica con le voci forti (7 volte su 25): se non regge neanche dal vivo, si rivede.
+- La modifica ai dati di connessione, su iPhone e Android.
+- "Due QR", con la fotocamera posteriore di chi ospita puntata sul telefono di chi entra.
+
+### 6. Stanza con il QR sempre visibile
+
+**Definito.**
+- Creata la stanza, la schermata dei giocatori mostra sempre il QR di chi ospita, così aggiungere il prossimo è immediato.
+- In alto c'è il selettore dei punti per vincere.
+- Sotto, la lista dei giocatori riempie lo spazio rimanente e scorre. Quando si aggiunge qualcuno, scorre da sola fino in fondo.
+- Arrivati a 10 giocatori il QR sparisce e la lista prende il suo posto.
+
+**Da tenere presente:** con il collegamento attuale ogni QR vale per un solo giocatore, quindi va rigenerato dopo ogni ingresso. Con i fischi, il microfono di chi ospita resta acceso finché la schermata è aperta.
+
+**Due persone insieme**
+- Ogni QR vale per una persona sola: entra la prima che viene capita, e subito compare un QR nuovo.
+- **Il QR si copre appena il telefono di chi ospita sente un suono,** con la scritta "Sta entrando qualcuno…", così nel frattempo nessun altro lo inquadra. Se non arriva un codice, torna visibile.
+- Se due persone inquadrano proprio nello stesso istante, i suoni si sovrappongono. Per separarli, dopo un tentativo non riuscito ogni telefono sceglie a caso se aspettare 1,5 o 3 secondi. Nelle simulazioni, con 1,6 secondi di distanza almeno uno dei due è stato capito 39 volte su 39.
+- Chi resta fuori legge "Forse è entrato qualcun altro. Inquadra il nuovo QR".
+
+**A partita iniziata**
+- Sul tavolo, chi ospita ha un pulsante "Giocatori" che apre la stessa schermata, così chi arriva tardi può entrare. Gioca dal turno successivo.
+- I punti per vincere si vedono ma non si cambiano più.
+- Il microfono è acceso solo mentre questa schermata è aperta.
+
+**Riserva "Due QR"**
+- Il pulsante è piccolo, sotto il QR, accanto al suggerimento: "Stanza rumorosa o volume basso? **Usa due QR**". Quando è attivo diventa "Torna ai suoni".
+
+### 7. Icone
+
+**Definito, da giudicare sui mockup.** Un'icona sostituisce il testo solo se si capisce al volo e se sbagliare tocco non fa danni.
+
+- **Solo icona:**
+  - "Giocatori", in alto sul tavolo: due sagome.
+  - "Ha giocato": una spunta. "Sta scegliendo": tre puntini che si muovono.
+  - "3 punti", nelle liste: 3 e una piccola carta nera.
+  - "Siete in 4. Si gioca da 3 a 10", nella stanza: due sagome e "4/10".
+  - "Chiudi la stanza": una porta nell'angolo, con la conferma scritta come adesso.
+- **Icona e testo:** la fascia del giudice, "Non risponde", "Usa due QR" e "Torna ai suoni".
+- **Solo testo:** i pulsanti grandi, i messaggi, le conferme, l'aiuto sui permessi, "Permessi del telefono" e "Crediti".
+- **Stile:** disegnate apposta, piene e semplici, in bianco e nero come le carte. Niente emoji, che cambiano da un telefono all'altro. Chi usa la lettura dello schermo sente comunque il testo.
+
+### 8. Carta nera animata nella schermata iniziale
+
+**Definito.** Ogni 6 secondi la carta mostra una frase e una risposta prese a caso, con un'animazione semplice.
+
+1. La carta nera si gira e mostra la frase con lo spazio vuoto.
+2. Dopo circa 1,5 secondi la risposta compare nello spazio, e resta fino alla fine del giro. Se le risposte sono due o tre, compaiono insieme.
+
+- Se frase e risposta superano insieme i 100 caratteri, ne pesca altre: in 6 secondi non si leggerebbero. Vale solo per la Home, e conta solo la lunghezza: nessuna carta è esclusa per il contenuto.
+- Si ferma mentre si scrive il nome. Con "Riduci movimento" diventa una dissolvenza.
+
+### Già in lista
+
 - **Passaggio volontario dell'host:** prima di uscire, l'host tocca "Passa la partita" e la invia a un altro giocatore, che diventa il nuovo host. Tutti ripetono il gesto con lui.
+
+## Previsto per la v3
+
+### Gioco con i dati mobili
+
+**Da capire.** Senza Wi-Fi il collegamento diretto non funziona, e la prova con l'hotspot non è riuscita. Le strade possibili:
+- **Postino pubblico (MQTT):** nessun account e un solo QR uguale per tutti, senza fischi. È un servizio gratuito di prova, senza garanzie.
+- **Postino nostro (per esempio Cloudflare):** serve un account con piano gratuito, più un piccolo programma da pubblicare.
+- **TURN:** mantiene il collegamento attuale, ma richiede un account e credenziali temporanee.
+- **Solo STUN:** nessun account, ma può fallire proprio tra due telefoni sui dati mobili.
 
 ## Implementazione
 

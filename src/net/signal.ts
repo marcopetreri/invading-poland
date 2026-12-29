@@ -1,9 +1,14 @@
 // Riduce i dati di connessione WebRTC al minimo che sta in un QR piccolo o in un suono breve, e li ricostruisce.
-// I valori generati dal browser (credenziali ICE, impronta DTLS) non vengono mai modificati.
+// Qui i valori generati dal browser (credenziali ICE, impronta DTLS) non cambiano: lo fa solo la risposta corta, in `reply.ts`.
+
+import { SOUND_NAMES, type SoundName } from './sounds/sounds.ts'
 
 export type Kind = 'offer' | 'answer'
-/** Come chi ospita vuole ricevere la risposta: da un secondo QR o dai fischi. */
-export type Reply = 'qr' | 'whistle'
+/**
+ * Come chi ospita vuole ricevere la risposta: con uno dei quattro suoni, o inquadrando il QR di chi entra ('scan').
+ * 'qr' e 'whistle' sono quelli della v1: faccia a faccia e fischi.
+ */
+export type Reply = 'qr' | 'whistle' | 'scan' | SoundName
 
 export interface Signal {
   kind: Kind
@@ -27,7 +32,12 @@ const HEADERS: { kind: Kind; reply: Reply }[] = [
   { kind: 'offer', reply: 'qr' },
   { kind: 'offer', reply: 'whistle' },
   { kind: 'answer', reply: 'qr' },
+  { kind: 'offer', reply: 'scan' },
+  { kind: 'answer', reply: 'scan' },
+  ...SOUND_NAMES.map(reply => ({ kind: 'offer' as const, reply })),
 ]
+/** Nella v2 a cominciare è sempre chi ospita, dopo aver scelto chi entra: due persone con lo stesso QR non si disturbano. */
+const isHostFirst = (reply: Reply) => reply !== 'qr' && reply !== 'whistle'
 const SESSION_BYTES = 2
 const MAX_ADDRESSES = 3
 const SIZE: Record<AddressKind, number> = { ipv4: 4, ipv6: 16, mdns: 16 }
@@ -98,8 +108,9 @@ export function encode(description: RTCSessionDescription, session: string, repl
   const fingerprint = unhex(field(sdp, /^a=fingerprint:sha-256 (\S+)/im).replaceAll(':', ''))
   const addresses = localAddresses(sdp)
   if (kind === 'offer' && addresses.length === 0) throw new Error('Il telefono non ha indirizzi di rete utilizzabili')
+  const answers = kind === 'answer' && reply === 'whistle' ? 'qr' : reply
   const bytes = [
-    VERSION * 16 + HEADERS.findIndex(h => h.kind === kind && (kind === 'answer' || h.reply === reply)),
+    VERSION * 16 + HEADERS.findIndex(h => h.kind === kind && h.reply === answers),
     ...(kind === 'answer' ? unhex(session) : []), // nell'offerta si ricava dall'impronta
     ...fingerprint,
     ...packCredentials(field(sdp, /^a=ice-ufrag:(\S+)/m), field(sdp, /^a=ice-pwd:(\S+)/m)),
@@ -145,7 +156,8 @@ export function decode(bytes: number[] | null): Signal | null {
       addresses.push({ kind: type, bytes: raw, port: hi * 256 + lo })
     }
     const lines = addresses.map(a => ({ host: formatAddress(a), port: a.port }))
-    const sdp = buildSdp(kind, ufrag, pwd, fingerprint, lines)
+    const setup = isHostFirst(reply) ? (kind === 'offer' ? 'active' : 'passive') : kind === 'offer' ? 'actpass' : 'active'
+    const sdp = buildSdp({ setup, ufrag, pwd, fingerprint, hosts: lines })
     return {
       kind,
       reply,
@@ -158,13 +170,23 @@ export function decode(bytes: number[] | null): Signal | null {
   }
 }
 
-function buildSdp(kind: Kind, ufrag: string, pwd: string, fingerprint: number[], hosts: { host: string; port: number }[]) {
+interface Description {
+  /** Chi dei due inizia la parte cifrata del collegamento. */
+  setup: 'actpass' | 'active' | 'passive'
+  ufrag: string
+  pwd: string
+  /** 32 byte se è SHA-256, 20 se è SHA-1. */
+  fingerprint: number[]
+  hosts?: { host: string; port: number }[]
+}
+
+export function buildSdp({ setup, ufrag, pwd, fingerprint, hosts = [] }: Description) {
   return [
     'v=0', 'o=- 1 1 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0',
     'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
     `a=ice-ufrag:${ufrag}`, `a=ice-pwd:${pwd}`,
-    `a=fingerprint:sha-256 ${fingerprint.map(b => hex([b]).toUpperCase()).join(':')}`,
-    `a=setup:${kind === 'offer' ? 'actpass' : 'active'}`,
+    `a=fingerprint:${fingerprint.length === 20 ? 'sha-1' : 'sha-256'} ${fingerprint.map(b => hex([b]).toUpperCase()).join(':')}`,
+    `a=setup:${setup}`,
     'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144',
     ...hosts.map((a, i) => `a=candidate:${i + 1} 1 udp ${2122260223 - i * 256} ${a.host} ${a.port} typ host`),
     'a=end-of-candidates', '',
@@ -174,7 +196,7 @@ function buildSdp(kind: Kind, ufrag: string, pwd: string, fingerprint: number[],
 /** Risposta finta verso un indirizzo locale: serve solo a far partire dei pacchetti. */
 export const probeAnswer = (host: string): RTCSessionDescriptionInit => ({
   type: 'answer',
-  sdp: buildSdp('answer', 'prova', 'prova'.repeat(5), Array(32).fill(1), [{ host, port: 9 }]),
+  sdp: buildSdp({ setup: 'active', ufrag: 'prova', pwd: 'prova'.repeat(5), fingerprint: Array(32).fill(1), hosts: [{ host, port: 9 }] }),
 })
 
 // Base45 (RFC 9285): usa solo i caratteri del modo alfanumerico dei QR, che così restano più piccoli.
