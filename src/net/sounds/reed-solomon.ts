@@ -1,7 +1,7 @@
-// Correzione degli errori: Reed-Solomon su GF(256), come in src/net/whistle.ts ma per codici di 20 byte.
+// Correzione degli errori: Reed-Solomon su GF(256).
 
-export const CODE_BYTES = 20
-export const CHECK_BYTES = 8
+/** Quanto porta un suono, tra codice e byte di controllo: più è lungo il codice, meno errori si correggono. */
+export const WORD_BYTES = 28
 /** Byte di controllo mai usati per correggere: servono a scartare i codici ricostruiti male. */
 export const PROOF_BYTES = 2
 
@@ -24,11 +24,11 @@ const evaluate = (poly: number[], x: number) => poly.reduce((y, c) => mul(y, x) 
 /** Coefficienti dal grado più basso. */
 const evaluateLow = (poly: number[], x: number) => poly.reduceRight((y, c) => mul(y, x) ^ c, 0)
 
-let generator = [1]
-for (let i = 0; i < CHECK_BYTES; i++) generator = mulPoly(generator, [1, EXP[i]])
+const generatorOf = (checks: number) => Array.from({ length: checks }, (_, i) => i).reduce((poly, i) => mulPoly(poly, [1, EXP[i]]), [1])
 
 export function protect(code: number[]): number[] {
-  const rest = [...code, ...Array<number>(CHECK_BYTES).fill(0)]
+  const generator = generatorOf(WORD_BYTES - code.length)
+  const rest = [...code, ...Array<number>(WORD_BYTES - code.length).fill(0)]
   for (let i = 0; i < code.length; i++) {
     const factor = rest[i]
     generator.forEach((g, j) => (rest[i + j] ^= mul(g, factor)))
@@ -36,10 +36,11 @@ export function protect(code: number[]): number[] {
   return [...code, ...rest.slice(code.length)]
 }
 
-/** `doubtful` sono le posizioni da ricostruire. Restituisce null se gli errori sono troppi. */
-export function repair(word: number[], doubtful: number[]): number[] | null {
-  const syndromes = Array.from({ length: CHECK_BYTES }, (_, i) => evaluate(word, EXP[i]))
-  if (syndromes.every(s => s === 0)) return word.slice(0, CODE_BYTES)
+/** `size` è la lunghezza del codice, `doubtful` sono le posizioni da ricostruire. Restituisce null se gli errori sono troppi. */
+export function repair(word: number[], size: number, doubtful: number[]): number[] | null {
+  const checks = word.length - size
+  const syndromes = Array.from({ length: checks }, (_, i) => evaluate(word, EXP[i]))
+  if (syndromes.every(s => s === 0)) return word.slice(0, size)
   const locator = (at: number) => EXP[word.length - 1 - at]
 
   // Berlekamp-Massey, partendo dalle posizioni già note
@@ -48,7 +49,7 @@ export function repair(word: number[], doubtful: number[]): number[] | null {
   let degree = doubtful.length
   let gap = 1
   let scale = 1
-  for (let r = doubtful.length; r < CHECK_BYTES; r++) {
+  for (let r = doubtful.length; r < checks; r++) {
     const delta = sigma.reduce((sum, c, i) => (i <= r ? sum ^ mul(c, syndromes[r - i]) : sum), 0)
     if (delta === 0) {
       gap++
@@ -67,9 +68,9 @@ export function repair(word: number[], doubtful: number[]): number[] | null {
   }
   while (sigma.at(-1) === 0) sigma.pop()
   const errors = sigma.length - 1 - doubtful.length
-  if (doubtful.length + 2 * errors > CHECK_BYTES - PROOF_BYTES) return null
+  if (doubtful.length + 2 * errors > checks - PROOF_BYTES) return null
 
-  const omega = mulPoly(syndromes, sigma).slice(0, CHECK_BYTES)
+  const omega = mulPoly(syndromes, sigma).slice(0, checks)
   const out = [...word]
   let found = 0
   for (let at = 0; at < word.length; at++) {
@@ -82,11 +83,17 @@ export function repair(word: number[], doubtful: number[]): number[] | null {
     out[at] ^= mul(x, mul(evaluateLow(omega, root), inverse(slope)))
   }
   if (found !== sigma.length - 1) return null
-  return generator.slice(1).every((_, i) => evaluate(out, EXP[i]) === 0) ? out.slice(0, CODE_BYTES) : null
+  return syndromes.every((_, i) => evaluate(out, EXP[i]) === 0) ? out.slice(0, size) : null
 }
 
-/** Mescola i bit in modo fisso, così dati ripetitivi non danno note ripetitive. Applicata due volte si annulla. */
-export function scramble(bytes: number[]): number[] {
-  let state = 0x5a
-  return bytes.map(b => b ^ (state = (state * 141 + 57) & 255))
+/**
+ * Mescola i bit, così dati ripetitivi non danno note ripetitive. Applicata due volte si annulla.
+ * Con un altro `seed` il codice non torna più: così chi ospita scarta le risposte a un QR vecchio.
+ */
+export function scramble(bytes: number[], seed: number): number[] {
+  let state = Math.imul(seed + 1, 0x9e3779b1)
+  return bytes.map(b => {
+    state = Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) + 0x6d2b79f5
+    return b ^ ((state >>> 20) & 255)
+  })
 }

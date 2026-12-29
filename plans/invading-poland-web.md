@@ -165,7 +165,7 @@ Casi particolari:
 - **Il suono è a caso e lo dice il QR:** chi entra non sceglie niente, e il telefono di chi ospita sa già quale suono aspettarsi.
 - **Com'è fatto ogni suono:** parti pulite e sempre uguali, che lo fanno riconoscere, intervallate a gruppetti di note che sono i dati. Sono "in stile" e rifatti da zero: niente registrazioni o melodie di film e giochi.
 
-Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/sounds), separato dal gioco.
+**Pagina di prova:** il collegamento nuovo si prova da solo su [`/try/`](https://marcopetreri.github.io/invading-poland/try/), senza cambiare il gioco. Si può ospitare, entrare, scegliere il suono e forzare la versione lunga. "Prova solo i suoni" conta quanti suoni si capiscono su 10 e non richiede il Wi-Fi. Quando va bene sui telefoni veri, lo stesso codice passa nel gioco e la pagina si toglie. I suoni sono in [`src/net/sounds`](../src/net/sounds).
 
 **Da tenere presente:** i suoni sono così corti perché portano solo 20 byte. Per riuscirci bisogna modificare i dati di connessione generati dal browser, cosa che Chrome ha annunciato di voler bloccare. Se la modifica non è possibile, il gioco passa da solo a una versione più lunga, circa il doppio.
 

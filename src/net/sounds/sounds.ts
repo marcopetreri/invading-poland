@@ -1,9 +1,9 @@
-// Quattro suoni che portano un codice di 20 byte. È un prototipo: il gioco usa ancora src/net/whistle.ts.
+// Quattro suoni che portano un codice di 20 byte da un telefono all'altro.
 //
 // Un suono alterna parti pulite, sempre uguali, che lo fanno riconoscere, e gruppetti di simboli, che sono i dati.
 // Ogni simbolo suona una nota per voce, e quale nota lo decidono i bit del codice.
 
-import { CHECK_BYTES, CODE_BYTES, protect, scramble } from './reed-solomon.ts'
+import { protect, scramble, WORD_BYTES } from './reed-solomon.ts'
 
 export const RATE = 48_000
 /** I telefoni riproducono male le armoniche più alte di così. */
@@ -237,7 +237,7 @@ export const SOUND_NAMES = Object.keys(SOUNDS) as SoundName[]
 export const bitsOf = (voice: Voice) => Math.log2(voice.pitches.length)
 for (const name of SOUND_NAMES) {
   const room = SOUNDS[name].symbols.flatMap(s => s.voices).reduce((sum, v) => sum + bitsOf(v), 0)
-  if (room < (CODE_BYTES + CHECK_BYTES) * 8) throw new Error(`Il suono "${name}" porta solo ${room} bit`)
+  if (room < WORD_BYTES * 8) throw new Error(`Il suono "${name}" porta solo ${room} bit`)
 }
 
 // --- Dal codice al suono ---
@@ -248,10 +248,9 @@ function steadyNoise(): () => number {
   return () => (seed = (seed * 48271) % 2147483647) / 1073741823.5 - 1
 }
 
-export function render(name: SoundName, code: number[], rate = RATE): Float32Array<ArrayBuffer> {
-  if (code.length !== CODE_BYTES) throw new RangeError(`Il codice da suonare è di ${code.length} byte`)
+export function render(name: SoundName, code: number[], seed: number, rate = RATE): Float32Array<ArrayBuffer> {
   const { symbols, clean: parts, duration } = SOUNDS[name]
-  const bits = scramble(protect(code)).flatMap(byte => [7, 6, 5, 4, 3, 2, 1, 0].map(i => (byte >> i) & 1))
+  const bits = scramble(protect(code), seed).flatMap(byte => [7, 6, 5, 4, 3, 2, 1, 0].map(i => (byte >> i) & 1))
   const canvas: Canvas = { out: new Float32Array(Math.round(duration * rate)), rate, noise: steadyNoise() }
   let used = 0
   for (const { start, length, voices, accent, decay } of symbols) {
@@ -267,6 +266,14 @@ export function render(name: SoundName, code: number[], rate = RATE): Float32Arr
       }
     }
   }
+  for (const part of parts) part.paint(canvas, part.start, part.length)
+  return canvas.out
+}
+
+/** Solo le parti pulite, che sono sempre uguali: servono a riconoscere il suono mentre comincia. */
+export function paintClean(name: SoundName): Float32Array {
+  const { clean: parts, duration } = SOUNDS[name]
+  const canvas: Canvas = { out: new Float32Array(Math.round(duration * RATE)), rate: RATE, noise: steadyNoise() }
   for (const part of parts) part.paint(canvas, part.start, part.length)
   return canvas.out
 }

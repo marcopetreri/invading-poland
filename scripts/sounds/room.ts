@@ -1,6 +1,6 @@
 // Una stanza finta: altoparlante del telefono, eco, voci e fruscio. Serve a confrontare i suoni, non sostituisce i telefoni veri.
 
-import { RATE } from './sounds.ts'
+import { RATE } from '../../src/net/sounds/sounds.ts'
 
 export type Room = {
   /** Volume con cui il suono arriva al microfono. */

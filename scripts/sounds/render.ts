@@ -1,11 +1,12 @@
 // Scrive i quattro suoni in file WAV da ascoltare, ognuno con un codice a caso.
 //
-//   node prototypes/sounds/render.ts <cartella>
+//   node scripts/sounds/render.ts <cartella>
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CODE_BYTES } from './reed-solomon.ts'
-import { RATE, SOUND_NAMES, render } from './sounds.ts'
+import { RATE, SOUND_NAMES, render } from '../../src/net/sounds/sounds.ts'
+
+const CODE_BYTES = 20
 
 function wav(samples: Float32Array): Buffer {
   const file = Buffer.alloc(44 + samples.length * 2)
@@ -28,13 +29,13 @@ function wav(samples: Float32Array): Buffer {
 
 const folder = process.argv[2]
 if (!folder) {
-  console.error('Uso: node prototypes/sounds/render.ts <cartella>')
+  console.error('Uso: node scripts/sounds/render.ts <cartella>')
   process.exit(1)
 }
 mkdirSync(folder, { recursive: true })
 for (const name of SOUND_NAMES) {
   const code = Array.from({ length: CODE_BYTES }, () => Math.trunc(Math.random() * 256))
   const path = join(folder, `${name}.wav`)
-  writeFileSync(path, wav(render(name, code)))
+  writeFileSync(path, wav(render(name, code, 0)))
   console.log(path)
 }

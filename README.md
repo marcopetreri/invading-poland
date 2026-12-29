@@ -35,5 +35,7 @@ npm run build
 - `src/game/`: le regole, senza rete né interfaccia.
 - `src/net/`: il collegamento tra i telefoni e lo scambio delle mosse.
 - `src/ui/`: le schermate.
+- `src/try/`: la [pagina di prova](https://marcopetreri.github.io/invading-poland/try/) del nuovo collegamento, separata dal gioco.
+- `scripts/sounds/`: per ascoltare e misurare i suoni nuovi.
 
 Ogni aggiornamento di `main` viene pubblicato su GitHub Pages.
