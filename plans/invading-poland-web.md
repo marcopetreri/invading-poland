@@ -177,7 +177,18 @@ Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/s
 
 **Da tenere presente:** con il collegamento attuale ogni QR vale per un solo giocatore, quindi va rigenerato dopo ogni ingresso. Con i fischi, il microfono di chi ospita resta acceso finché la schermata è aperta.
 
-**Da definire:** cosa succede se due persone inquadrano insieme; dove sta "Faccia a faccia"; se la schermata è uguale anche a partita iniziata.
+**Due persone insieme**
+- Ogni QR vale per una persona sola: entra la prima che viene capita, e subito compare un QR nuovo.
+- **Il QR si copre appena il telefono di chi ospita sente un suono,** con la scritta "Sta entrando qualcuno…", così nel frattempo nessun altro lo inquadra. Se non arriva un codice, torna visibile.
+- Se due persone inquadrano proprio nello stesso istante, i suoni si sovrappongono. Per separarli, dopo un tentativo non riuscito ogni telefono sceglie a caso se aspettare 1,5 o 3 secondi. Nelle simulazioni, con 1,6 secondi di distanza almeno uno dei due è stato capito 39 volte su 39.
+- Chi resta fuori legge "Forse è entrato qualcun altro. Inquadra il nuovo QR".
+
+**A partita iniziata**
+- Sul tavolo, chi ospita ha un pulsante "Giocatori" che apre la stessa schermata, così chi arriva tardi può entrare. Gioca dal turno successivo.
+- I punti per vincere si vedono ma non si cambiano più.
+- Il microfono è acceso solo mentre questa schermata è aperta.
+
+**Da definire:** la riserva "Faccia a faccia", cioè con quale fotocamera legge chi ospita, come si chiama e dove sta il pulsante.
 
 ### 7. Icone
 
