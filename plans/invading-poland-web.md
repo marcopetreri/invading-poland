@@ -90,7 +90,7 @@ I punti da 1 a 9 si definiscono insieme, uno alla volta e in quest'ordine. Il co
 
 Definiti i punti che toccano le schermate (da 1 a 8), si preparano i mockup con i flussi e le animazioni, da provare sul telefono e rivedere insieme passo per passo. Il codice del gioco parte dopo.
 
-**Revisione dei mockup:** approvati Home, Stanza, Entrare e Rispondere. Da rivedere Giudicare, Ascoltare, Vincitore e Imprevisti.
+**Revisione dei mockup:** approvati Home, Stanza, Entrare, Rispondere, Giudicare e Ascoltare. Da rivedere Vincitore e Imprevisti.
 
 ### 1. Il vincitore diventa giudice
 
