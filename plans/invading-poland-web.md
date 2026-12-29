@@ -149,11 +149,15 @@ Casi particolari:
 **Definito, da provare sui telefoni veri.**
 
 - "QR e fischi" è il metodo normale: chi entra inquadra il QR e il suo telefono fischia, senza scegliere niente.
-- **"Faccia a faccia" è la riserva** e la attiva solo chi ospita, con un pulsante nella stanza. Il QR avvisa da solo il telefono di chi entra, che mostra il proprio QR: chi entra gira il telefono e lo fa leggere a chi ospita. Spariscono l'interruttore tra i due modi e "Leggi il suo QR".
+- **"Due QR" è la riserva** e prende il posto di "Faccia a faccia". La attiva solo chi ospita, con un pulsante nella stanza, e tutti e due usano la fotocamera posteriore:
+  1. Chi entra inquadra il QR di chi ospita, che avvisa da solo il telefono di non suonare.
+  2. Sul telefono di chi entra compare il QR di risposta.
+  3. Chi ospita lo inquadra, come un biglietto. La sua fotocamera è già accesa, quindi non tocca niente.
+- Spariscono l'interruttore tra i due modi, "Leggi il suo QR" e l'uso della fotocamera frontale.
 - Una volta attivata, la riserva resta attiva per i giocatori successivi, finché chi ospita non torna ai fischi.
-- **Suggerimento a chi ospita:** "Stanza rumorosa o volume basso? Usa faccia a faccia", sempre visibile ma discreto. Va in evidenza se il telefono sente dei fischi e non li capisce per due volte.
-- **Suggerimento a chi entra:** dopo tre suoni senza collegamento il telefono si ferma e mostra "Riprova", con il messaggio "Non ci sentiamo. Alza il volume, oppure chiedi a chi ospita di toccare Usa faccia a faccia".
-- **Pausa di 1,5 secondi** tra un suono e l'altro, invece degli 0,7 di adesso, per non stordire le persone.
+- **Suggerimento a chi ospita:** "Stanza rumorosa o volume basso? Usa due QR", sempre visibile ma discreto. Va in evidenza se il telefono sente dei fischi e non li capisce per due volte.
+- **Suggerimento a chi entra:** dopo tre suoni senza collegamento il telefono si ferma e mostra "Riprova", con il messaggio "Non ci sentiamo. Alza il volume, oppure chiedi a chi ospita di toccare Usa due QR".
+- **Pausa di 1,5 secondi** tra un suono e l'altro, invece degli 0,7 di adesso, per non stordire le persone. Ogni tanto è di 3 secondi: il perché è nel punto 6.
 - **Al posto della barra del microfono,** un cerchietto con l'icona del microfono: fermo quando aspetta, pulsa quando sente il suono, diventa una spunta quando lo ha capito.
 - **Quattro suoni al posto dei fischi di oggi:** droide, Game Boy, codec e modem, da circa 2 secondi l'uno. Per ora si usano solo questi.
 - **Il suono è a caso e lo dice il QR:** chi entra non sceglie niente, e il telefono di chi ospita sa già quale suono aspettarsi.
@@ -166,11 +170,11 @@ Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/s
 **Da provare sui telefoni veri:**
 - I quattro suoni, anche con voci forti vicine. Nelle simulazioni droide, codec e modem passano quasi sempre entro il secondo ascolto. Il Game Boy fatica con le voci forti (7 volte su 25): se non regge neanche dal vivo, si rivede.
 - La modifica ai dati di connessione, su iPhone e Android.
-- Il gesto di girare il telefono, per "Faccia a faccia".
+- "Due QR", con la fotocamera posteriore di chi ospita puntata sul telefono di chi entra.
 
 ### 6. Stanza con il QR sempre visibile
 
-**Deciso**
+**Definito.**
 - Creata la stanza, la schermata dei giocatori mostra sempre il QR di chi ospita, così aggiungere il prossimo è immediato.
 - In alto c'è il selettore dei punti per vincere.
 - Sotto, la lista dei giocatori riempie lo spazio rimanente e scorre. Quando si aggiunge qualcuno, scorre da sola fino in fondo.
@@ -188,7 +192,8 @@ Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/s
 - I punti per vincere si vedono ma non si cambiano più.
 - Il microfono è acceso solo mentre questa schermata è aperta.
 
-**Da definire:** la riserva "Faccia a faccia", cioè con quale fotocamera legge chi ospita, come si chiama e dove sta il pulsante.
+**Riserva "Due QR"**
+- Il pulsante è piccolo, sotto il QR, accanto al suggerimento: "Stanza rumorosa o volume basso? **Usa due QR**". Quando è attivo diventa "Torna ai suoni".
 
 ### 7. Icone
 
