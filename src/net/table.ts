@@ -8,7 +8,10 @@ export interface Me {
   name: string
 }
 
-export type Move = { type: 'play'; cards: WhiteCard[] } | { type: 'choose'; choice: number } | { type: 'next' }
+export type Move =
+  | { type: 'play'; cards: WhiteCard[] }
+  | { type: 'open' | 'choose'; choice: number }
+  | { type: 'begin' | 'reveal' | 'close' }
 export type ToHost = ({ type: 'hello' } & Me) | Move
 export type ToGuest =
   | { type: 'view'; view: View }

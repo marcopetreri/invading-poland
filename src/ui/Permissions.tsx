@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { lines, log } from '../net/log'
 import * as permissions from '../net/permissions'
+import { unlockAudio } from '../net/sound'
 import { Button, Screen } from './parts'
 
 const STATES: Record<permissions.State, string> = {
@@ -11,10 +12,9 @@ const STATES: Record<permissions.State, string> = {
 }
 
 const SEEN = 'permessi-visti'
-export const markSeen = () => localStorage.setItem(SEEN, '1')
 
 /** Vero la prima volta, sui telefoni dove il permesso per la rete locale va dato a parte. */
-export async function shouldAskFirst() {
+async function shouldAskFirst() {
   if (!permissions.rows().some(row => row.need === 'local' && !row.automatic)) return false
   return !localStorage.getItem(SEEN) || (await permissions.stateOf('local')) === 'denied'
 }
@@ -77,6 +77,27 @@ export function Permissions(props: { title: string; text: string; action: string
       )}
       <Details />
     </Screen>
+  )
+}
+
+/** Dove servono i permessi, la prima volta si chiedono prima di mostrare `children`. */
+export function Gate({ children, onBack }: { children: ReactNode; onBack(): void }) {
+  const [isReady, setReady] = useState<boolean | null>(null)
+  useEffect(() => void shouldAskFirst().then(ask => setReady(!ask)), [])
+  if (isReady === null) return null
+  if (isReady) return children
+  return (
+    <Permissions
+      title="Prima di iniziare"
+      text="Questo telefono chiede un permesso anche per la rete locale. Basta farlo una volta."
+      action="Continua"
+      onAction={() => {
+        unlockAudio()
+        localStorage.setItem(SEEN, '1')
+        setReady(true)
+      }}
+      onBack={onBack}
+    />
   )
 }
 

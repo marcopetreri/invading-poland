@@ -1,11 +1,8 @@
-export type Facing = 'user' | 'environment'
-
 const LONG_SIDE = 1280
 const PAUSE_MS = 40
 
-/** Tiene accesa una fotocamera e segnala ogni QR letto, finché non viene fermata. */
+/** Tiene accesa la fotocamera posteriore e segnala ogni QR letto, finché non viene fermata. */
 export class Scanner {
-  facing: Facing = 'environment'
   private stream?: MediaStream
   private worker?: Worker
   private readonly canvas = document.createElement('canvas')
@@ -17,18 +14,13 @@ export class Scanner {
     private readonly onError: (text: string) => void,
   ) {}
 
-  get active() {
-    return !!this.stream
-  }
-
   /** Restituisce la risoluzione ottenuta. */
-  async start(facing: Facing = this.facing): Promise<string> {
+  async start(): Promise<string> {
     this.stop()
     const run = this.run
-    this.facing = facing
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
     })
     if (run !== this.run) {
       stream.getTracks().forEach(t => t.stop())
@@ -36,7 +28,6 @@ export class Scanner {
     }
     this.stream = stream
     this.video.srcObject = stream
-    this.video.classList.toggle('mirror', facing === 'user')
     await this.video.play()
     void this.loop(run)
     return `${this.video.videoWidth}×${this.video.videoHeight}`

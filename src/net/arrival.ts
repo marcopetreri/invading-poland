@@ -28,20 +28,10 @@ export type ArrivalState =
   | { step: 'silent' }
   | { step: 'problem'; problem: Problem }
 
-/** Com'è andata, per la pagina di prova. */
-export interface Trip {
-  how: SoundName | 'scan'
-  sounds: number
-  isLong: boolean
-  seconds: number
-}
-
 interface Options {
   video: HTMLVideoElement
-  /** Prova la versione lunga anche se non serve. */
-  isLong?: boolean
   onState(state: ArrivalState): void
-  onLink(link: Link, trip: Trip): void
+  onLink(link: Link): void
 }
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -53,7 +43,6 @@ export class Arrival {
   private link?: Link
   private offer?: Signal
   private run = 0
-  private trip: Trip = { how: 'scan', sounds: 0, isLong: false, seconds: 0 }
   private startedAt = 0
 
   constructor(private readonly options: Options) {
@@ -68,7 +57,7 @@ export class Arrival {
     this.set({ step: 'aim' })
     void ownIdentity() // si prepara mentre si inquadra
     try {
-      log(`Fotocamera attiva, ${await this.scanner.start('environment')}`)
+      log(`Fotocamera attiva, ${await this.scanner.start()}`)
     } catch (error) {
       const problem = captureProblem(error, 'Fotocamera')
       if (problem) this.fail(problem)
@@ -94,7 +83,6 @@ export class Arrival {
     this.offer = offer
     log(`QR letto: rispondo con ${offer.reply === 'scan' ? 'un QR' : `il suono ${offer.reply}`}`)
     navigator.vibrate?.(80)
-    this.trip.sounds = 0
     this.startedAt = performance.now()
     await this.answer(offer)
   }
@@ -103,8 +91,6 @@ export class Arrival {
     const run = ++this.run
     try {
       if (offer.reply === 'scan') return await this.show(offer, run)
-      if (offer.reply === 'qr' || offer.reply === 'whistle')
-        return this.fail({ kind: 'other', title: 'QR di un’altra versione', text: 'L’altro telefono deve aprire questa stessa pagina.' })
       await this.sing(offer, offer.reply, run)
     } catch (error) {
       if (run === this.run) this.fail({ kind: 'other', title: 'Collegamento non riuscito', text: String(error) })
@@ -115,7 +101,6 @@ export class Arrival {
     const link = await this.connect(offer, run)
     this.scanner.stop()
     if (!link) return
-    this.trip = { ...this.trip, how: 'scan', isLong: false }
     this.set({ step: 'show', code: link.code })
   }
 
@@ -125,11 +110,9 @@ export class Arrival {
     this.scanner.stop()
     if (!link) return
     if (!link.spoken) return this.set({ step: 'silent' })
-    this.trip = { ...this.trip, how: sound, isLong: link.spoken.length > 1 }
     for (let tries = 1; tries <= TRIES; tries++) {
-      this.trip.sounds++
       this.set({ step: 'sound', tries, isPlaying: true })
-      log(`Suono ${sound}, volta ${this.trip.sounds}`)
+      log(`Suono ${sound}, volta ${tries}`)
       await this.play(sound, this.link?.spoken ?? link.spoken, run)
       if (run !== this.run) return
       this.set({ step: 'sound', tries, isPlaying: false })
@@ -158,7 +141,7 @@ export class Arrival {
     const link: Link = await Link.guest(offer, {
       open: () => this.arrive(link),
       failed: () => void this.renew(link, offer, run),
-    }, identity ?? undefined, this.options.isLong)
+    }, identity ?? undefined)
     if (run !== this.run) {
       link.close()
       return null
@@ -184,9 +167,8 @@ export class Arrival {
     if (this.isStopped || link !== this.link) return
     this.link = undefined // da qui il collegamento vive da solo
     this.run++
-    this.trip.seconds = (performance.now() - this.startedAt) / 1000
-    log(`Collegati in ${this.trip.seconds.toFixed(1).replace('.', ',')} s`)
-    this.options.onLink(link, this.trip)
+    log(`Collegati in ${((performance.now() - this.startedAt) / 1000).toFixed(1).replace('.', ',')} s`)
+    this.options.onLink(link)
   }
 
   private drop() {

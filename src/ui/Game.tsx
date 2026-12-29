@@ -1,99 +1,203 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import type { PlayerId, PlayerView, View, WhiteCard } from '../game/types'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { PlayerView, View, WhiteCard } from '../game/types'
 import type { Move, Table } from '../net/table'
-import { Black, Button, Row, Screen } from './parts'
+import { useDealt } from './hooks'
+import { Dots, Icon } from './Icon'
+import { Judge } from './Judge'
+import { fly } from './motion'
+import { Away, Black, Button, nameOf, PeopleButton, Points, Row, Screen } from './parts'
+import { Pile } from './Pile'
 
-interface Props {
+/** Quello che può fare in più chi ospita. */
+export interface HostControls {
+  onRoom(): void
+  onRestart(): void
+  onAbsent(player: PlayerView): void
+}
+
+/** Quello che serve a ogni schermata del turno. */
+export interface Turn {
   view: View
+  me: PlayerView
+  /** Manca solo se è appena uscito dalla partita. */
+  judge?: PlayerView
   move(move: Move): void
+  /** La fascia bianca del giudice, in alto. */
+  band: ReactNode
+  controls?: HostControls
 }
 
 /** La partita dal punto di vista di un giocatore, che ospiti o no. */
-export function Game({ table, view, extra, onRestart, onRoom }: {
-  table: Table
-  view: View
-  /** Comandi in più nella barra in alto. */
-  extra?: ReactNode
-  onRestart?(): void
-  onRoom?(): void
-}) {
-  const move = (m: Move) => table.move(m)
-  const me = view.players.find(p => p.id === view.me)!
-  const judge = view.players.find(p => p.isJudge)
-  const bar = (
-    <header className="bar">
-      <h1>Turno {view.round}</h1>
-      <p>{me.isJudge ? 'Il giudice sei tu' : judge && `Giudice: ${judge.name}`}</p>
-      {extra}
-    </header>
-  )
+export function Game({ table, view, controls }: { table: Table; view: View; controls?: HostControls }) {
+  const turn: Turn = {
+    view,
+    me: view.players.find(p => p.id === view.me)!,
+    judge: view.players.find(p => p.isJudge),
+    move: move => table.move(move),
+    band: <Band view={view} controls={controls} />,
+    controls,
+  }
+  // La chiave azzera scelte e animazioni a ogni turno.
   switch (view.phase) {
     case 'lobby':
       return <Lobby view={view} />
+    case 'announce':
+      return <Announce key={`${view.round} ${turn.judge?.id}`} {...turn} />
     case 'answer':
-      // La chiave azzera la scelta a ogni turno.
-      return me.isWaiting ? <Hand key={view.round} view={view} move={move} bar={bar} notice={table.notice?.id} /> : <Waiting view={view} me={me} bar={bar} />
+      return turn.me.isWaiting ? <Hand key={view.round} {...turn} notice={table.notice?.id} /> : <Waiting key={view.round} {...turn} />
     case 'judge':
-      return <Judge key={view.round} view={view} me={me} judge={judge} move={move} bar={bar} />
+      return turn.me.isJudge ? <Judge key={view.round} {...turn} /> : <Listen key={view.round} {...turn} />
     case 'result':
-      return <Result view={view} me={me} judge={judge} move={move} bar={bar} />
+      return <Result key={view.round} {...turn} />
     case 'over':
-      return <Final view={view} onRestart={onRestart} onRoom={onRoom} />
+      return <Final view={view} controls={controls} />
   }
 }
 
-const host = (view: View) => view.players.find(p => p.isHost)!
-const nameOf = (view: View, id: PlayerId | null) => view.players.find(p => p.id === id)?.name ?? 'Chi è uscito'
+const hostOf = (view: View) => view.players.find(p => p.isHost)!
+const byScore = (view: View) => [...view.players].sort((a, b) => b.score - a.score)
+/** Il giudice le ha rivelate tutte. */
+const isAllShown = (view: View) =>
+  view.answers.length === view.players.filter(p => p.hasPlayed).length && view.answers.every(a => a.isShown)
+
+function Band({ view, controls }: { view: View; controls?: HostControls }) {
+  const judge = view.players.find(p => p.isJudge)
+  const isMine = judge?.id === view.me
+  const isAway = !!judge && !judge.connected
+  const isReading = view.phase === 'judge'
+  const title =
+    !judge ? 'Il giudice è uscito'
+    : isMine ? 'Giudichi tu'
+    : isAway ? `${judge.name} non risponde`
+    : isReading ? `${judge.name} sta ${isAllShown(view) ? 'scegliendo' : 'leggendo'}`
+    : `Giudica ${judge.name}`
+  const detail = isMine && isReading ? (isAllShown(view) ? 'Scegli la migliore' : 'Leggi ad alta voce, poi rivela') : `Turno ${view.round}`
+  const content = (
+    <>
+      <Icon name={isAway && !isMine ? 'unlink' : 'gavel'} />
+      <span>
+        <b key={title}>{title}</b>
+        <small>{detail}</small>
+      </span>
+    </>
+  )
+  return (
+    <header className="band">
+      {isAway && controls ? (
+        <button type="button" className="who" onClick={() => controls.onAbsent(judge)}>
+          {content}
+        </button>
+      ) : (
+        <div className="who">{content}</div>
+      )}
+      {controls && <PeopleButton onClick={controls.onRoom} />}
+    </header>
+  )
+}
 
 function Lobby({ view }: { view: View }) {
   return (
     <Screen>
       <h1>Sei al tavolo</h1>
-      <p>La partita inizia quando {host(view).name} dà il via.</p>
+      <p>La partita inizia quando {hostOf(view).name} dà il via.</p>
       <ul className="list">
         {view.players.map(p => (
-          <li key={p.id} className="row">
-            <Row name={p.id === view.me ? `${p.name} (tu)` : p.name} status={p.isHost ? 'Ospita' : p.connected ? 'Al tavolo' : 'Non risponde'} />
-          </li>
+          <Row key={p.id} end={p.isHost ? <small>Ospita</small> : !p.connected && <Away />}>
+            {nameOf(view, p)}
+          </Row>
         ))}
       </ul>
       <div className="grow" />
-      <KeepOpen />
+      <p className="small">Tenete la pagina aperta: se cambiate app il telefono potrebbe scollegarsi.</p>
     </Screen>
   )
 }
 
-const KeepOpen = () => <p className="small">Tenete la pagina aperta: se cambiate app il telefono potrebbe scollegarsi.</p>
+function whyCancelled({ cancelled }: View): string | null {
+  if (!cancelled) return null
+  const { why, judge } = cancelled
+  if (why === 'unanswered') return 'Turno annullato: nessuno ha risposto.'
+  const reason = why === 'absent' ? `${judge} non risponde` : why === 'left' ? `${judge} non è più in partita` : 'cambia il giudice'
+  return `Turno annullato: ${reason}. Le carte giocate tornano in mano.`
+}
 
-function Hand({ view, move, bar, notice }: Props & { bar: ReactNode; notice?: number }) {
-  const { text, pick } = view.black!
+/** A tutto schermo, finché il nuovo giudice non inizia il turno. */
+function Announce({ view, me, judge, move, controls }: Turn) {
+  const before = whyCancelled(view)
+  const isMine = me.isJudge
+  return (
+    <main className="announce" role="status">
+      {controls && <PeopleButton onClick={controls.onRoom} />}
+      <Icon name="gavel" />
+      {before && <p>{before}</p>}
+      <p>{isMine ? 'Tocca a te' : `Il ${view.round ? 'prossimo' : 'primo'} giudice è`}</p>
+      <h1 className={isMine || judge!.name.length > 8 ? 'long' : ''}>{isMine ? 'giudicare' : judge?.name}</h1>
+      <div className="low">
+        {isMine ? (
+          <Button onClick={() => move({ type: 'begin' })}>Inizia il turno</Button>
+        ) : judge?.connected ? (
+          <p>
+            Aspettiamo che {judge.name} inizi il turno <Dots label="In attesa" />
+          </p>
+        ) : (
+          <p>
+            <Icon name="unlink" />
+            {judge?.name} non risponde
+          </p>
+        )}
+      </div>
+    </main>
+  )
+}
+
+function Hand({ view, move, band, notice }: Turn & { notice?: number }) {
+  const card = view.black!
+  const { pick } = card
   const [chosen, setChosen] = useState<WhiteCard[]>([])
   const [isSent, setSent] = useState(false)
   useEffect(() => setSent(false), [notice]) // mossa rifiutata: si può riprovare
-  const toggle = (card: WhiteCard) =>
+  const black = useRef<HTMLDivElement>(null)
+  const hand = useRef<HTMLDivElement>(null)
+  const isBack = useDealt(black)
+
+  const toggle = (white: WhiteCard) => {
+    if (isSent) return
     setChosen(
-      chosen.includes(card) ? chosen.filter(c => c !== card)
-      : pick === 1 ? [card]
-      : chosen.length < pick ? [...chosen, card]
+      chosen.includes(white) ? chosen.filter(c => c !== white)
+      : pick === 1 ? [white]
+      : chosen.length < pick ? [...chosen, white]
       : chosen,
     )
+  }
+  const play = async () => {
+    const flying = fly(chosen.map(c => hand.current!.children[view.hand.indexOf(c)]), black.current!)
+    setSent(true)
+    await flying
+    move({ type: 'play', cards: chosen })
+  }
   const missing = pick - chosen.length
   return (
     <Screen className="fixed">
-      {bar}
-      <Black card={{ text, pick }} cards={chosen} />
-      <div className="hand" role="group" aria-label="Le tue carte">
-        {view.hand.map(card => {
-          const at = chosen.indexOf(card)
+      {band}
+      <Black ref={black} className="tall" card={card} cards={isSent ? [] : chosen} isBack={isBack} />
+      <div className="hand" ref={hand} role="group" aria-label="Le tue carte">
+        {view.hand.map(white => {
+          const at = chosen.indexOf(white)
           return (
-            <button key={card} type="button" className="white" aria-pressed={at >= 0} onClick={() => toggle(card)}>
-              {card}
+            <button
+              key={white}
+              type="button"
+              className={`white ${isSent && at >= 0 ? 'gone' : ''}`}
+              aria-pressed={at >= 0}
+              onClick={() => toggle(white)}
+            >
+              {white}
               {pick > 1 && at >= 0 && <b>{at + 1}</b>}
             </button>
           )
         })}
       </div>
-      <Button disabled={missing > 0 || isSent} onClick={() => (setSent(true), move({ type: 'play', cards: chosen }))}>
+      <Button disabled={missing > 0 || isSent} onClick={() => void play()}>
         {missing === 0 ? (pick === 1 ? 'Gioca questa carta' : 'Gioca queste carte')
         : pick === 1 ? 'Scegli una carta'
         : `Scegli ${missing === pick ? pick : `ancora ${missing}`} ${missing === 1 ? 'carta' : 'carte'}`}
@@ -102,103 +206,118 @@ function Hand({ view, move, bar, notice }: Props & { bar: ReactNode; notice?: nu
   )
 }
 
-function Waiting({ view, me, bar }: { view: View; me: PlayerView; bar: ReactNode }) {
+function Waiting({ view, me, band, controls }: Turn) {
   const missing = view.players.filter(p => p.isWaiting)
-  const others = view.players.filter(p => !p.isJudge)
+  const black = useRef<HTMLDivElement>(null)
+  const isBack = useDealt(black, !view.played) // chi ha giocato la carta nera l'ha già vista girarsi
   return (
     <Screen>
-      {bar}
-      <Black card={view.black!} cards={view.played ?? []} />
+      {band}
+      <Black ref={black} className="tall" card={view.black!} cards={view.played ?? []} isBack={isBack} />
       <h2>{missing.length === 1 ? `Manca ancora ${missing[0].name}` : `Mancano ancora in ${missing.length}`}</h2>
       {!me.isJudge && !view.played && <p>Tu giochi dal prossimo turno.</p>}
       <ul className="list">
-        {others.map(p => (
-          <li key={p.id} className="row">
+        {view.players
+          .filter(p => !p.isJudge)
+          .map(p => (
             <Row
-              name={p.id === view.me ? `${p.name} (tu)` : p.name}
-              status={p.hasPlayed ? 'Ha giocato' : !p.connected ? 'Non risponde' : p.isWaiting ? 'Sta scegliendo' : 'Dal prossimo turno'}
-            />
-          </li>
-        ))}
+              key={p.id}
+              onClick={controls && !p.connected && p.isWaiting ? () => controls.onAbsent(p) : undefined}
+              end={
+                p.hasPlayed ? <Icon name="check" label="Ha giocato" />
+                : !p.connected ? <Away />
+                : p.isWaiting ? <Dots label="Sta scegliendo" />
+                : <small>Dal prossimo turno</small>
+              }
+            >
+              {nameOf(view, p)}
+            </Row>
+          ))}
       </ul>
-      <div className="grow" />
-      <KeepOpen />
     </Screen>
   )
 }
 
-function Judge({ view, me, judge, move, bar }: Props & { me: PlayerView; judge?: PlayerView; bar: ReactNode }) {
-  const [choice, setChoice] = useState<number | null>(null)
+/** Gli altri, mentre il giudice legge: vedono solo le risposte che lui rivela. */
+function Listen({ view, band }: Turn) {
   return (
     <Screen className="fixed">
-      {bar}
-      <Black card={view.black!} cards={choice === null ? [] : view.answers[choice].cards} />
-      <h2>{me.isJudge ? 'Leggile ad alta voce e scegli.' : `Sceglie ${judge?.name}`}</h2>
-      <div className="answers">
-        {view.answers.map(({ cards }, i) => {
-          const content = cards.map(card => <span key={card}>{card}</span>)
-          return me.isJudge ? (
-            <button key={i} type="button" className="white" aria-pressed={i === choice} onClick={() => setChoice(i === choice ? null : i)}>
-              {content}
-            </button>
-          ) : (
-            <div key={i} className="white">
-              {content}
-            </div>
-          )
-        })}
-      </div>
-      {me.isJudge && (
-        <Button disabled={choice === null} onClick={() => move({ type: 'choose', choice: choice! })}>
-          {choice === null ? 'Scegli la migliore' : 'Vince questa'}
-        </Button>
+      {band}
+      {view.answers.length ? (
+        <Pile card={view.black!} answers={view.answers.map(a => a.cards!)} isComplete={isAllShown(view)} />
+      ) : (
+        <h2>Ascoltate: le risposte compaiono quando le rivela.</h2>
       )}
     </Screen>
   )
 }
 
-const byScore = (view: View) => [...view.players].sort((a, b) => b.score - a.score)
+/** Il tempo di guardare la carta vincente prima di sapere di chi è, poi quello di festeggiare. */
+const NAME_AFTER_MS = 1500
+const REST_AFTER_MS = 2400
 
-function Result({ view, me, judge, move, bar }: Props & { me: PlayerView; judge?: PlayerView; bar: ReactNode }) {
+function Result({ view, me, judge, move, band }: Turn) {
+  const [step, setStep] = useState<'card' | 'name' | 'rest'>('card')
+  useEffect(() => {
+    const timers = [setTimeout(() => setStep('name'), NAME_AFTER_MS), setTimeout(() => setStep('rest'), REST_AFTER_MS)]
+    return () => timers.forEach(clearTimeout)
+  }, [])
   const best = view.answers.find(a => a.player === view.winner)
-  const others = view.answers.filter(a => a !== best)
-  const canGoOn = me.isJudge || me.isHost
-  const starters = [judge, host(view)].filter((p, i, all) => p && all.indexOf(p) === i).map(p => p!.name)
+  const winner = view.players.find(p => p.id === view.winner)
+  const isMine = view.winner === view.me
+  const isLast = !!winner && winner.score >= view.goal
+  // Se il giudice non c'è più, il turno lo chiude chi ospita.
+  const canClose = me.isJudge || (me.isHost && !judge?.connected)
+  const nameOfAuthor = (id: number | null) => {
+    const author = view.players.find(p => p.id === id)
+    return author ? nameOf(view, author) : 'Chi è uscito'
+  }
+  const rest = step === 'rest' ? 'appear' : 'unseen'
   return (
-    <Screen>
-      {bar}
-      {view.winner === null ? (
-        <>
-          <p className="title">Turno annullato</p>
-          <p>Nessun punto. Le carte giocate sono tornate in mano.</p>
-        </>
-      ) : (
-        <>
-          <p className="title">Punto a {view.winner === view.me ? 'te' : nameOf(view, view.winner)}!</p>
-          <Black card={view.black!} cards={best?.cards} />
-          {others.length > 0 && <h2 className="minor">Le altre risposte</h2>}
+    <Screen className="fixed">
+      {band}
+      <div className="body">
+        <div className={step === 'card' ? 'unseen won' : 'won'} role="status">
+          <h2>{isMine ? 'Il punto è tuo' : 'Punto a'}</h2>
+          <h1>{isMine ? 'Hai vinto!' : (winner?.name ?? 'Chi è uscito')}</h1>
+        </div>
+        <Black className="best" card={view.black!} cards={best?.cards ?? []} />
+        <div className={`rest ${rest}`}>
+          {isLast && <h2>{isMine ? `Sei a ${winner.score}: vinci la partita!` : `${winner.name} è a ${winner.score} e vince la partita!`}</h2>}
           <ul className="list">
-            {others.map(({ cards, player }, i) => (
-              <li key={i} className="row">
-                <span className="row-answer">{cards.join(' / ')}</span>
-                <span className="row-status">{nameOf(view, player)}</span>
-              </li>
-            ))}
+            {view.answers
+              .filter(a => a !== best)
+              .map(({ cards, player }, i) => (
+                <Row key={i} end={nameOfAuthor(player)}>
+                  <small>{cards!.join(' / ')}</small>
+                </Row>
+              ))}
           </ul>
-        </>
-      )}
-      <div className="grow" />
-      <p className="scores">{byScore(view).map(p => `${p.name} ${p.score}`).join(' · ')}</p>
-      {canGoOn ? (
-        <Button onClick={() => move({ type: 'next' })}>Prossimo turno</Button>
+          <p className="scores">
+            {byScore(view).map(p => (
+              <span key={p.id}>
+                {p.isJudge && <Icon name="gavel" label="Giudice" />}
+                {p.name}
+                <Points count={p.score} />
+              </span>
+            ))}
+          </p>
+        </div>
+      </div>
+      {canClose ? (
+        <div className={rest}>
+          <Button onClick={() => move({ type: 'close' })}>{isLast ? 'Vai alla classifica' : 'Chiudi il turno'}</Button>
+        </div>
       ) : (
-        <p>Il prossimo turno lo fa partire {starters.join(' o ')}.</p>
+        <p className={rest}>
+          {judge?.connected ? judge.name : hostOf(view).name} chiude il turno quando vuole <Dots label="In attesa" />
+        </p>
       )}
     </Screen>
   )
 }
 
-function Final({ view, onRestart, onRoom }: { view: View; onRestart?(): void; onRoom?(): void }) {
+function Final({ view, controls }: { view: View; controls?: HostControls }) {
   const ranking = byScore(view)
   const winner = view.players.find(p => p.id === view.winner) ?? ranking[0]
   const top = Math.max(1, ranking[0].score)
@@ -217,18 +336,21 @@ function Final({ view, onRestart, onRoom }: { view: View; onRestart?(): void; on
           <li key={p.id}>
             <span>{p.name}</span>
             <i style={{ width: `${(p.score / top) * 100}%` }} />
-            <b>{p.score}</b>
+            <Points count={p.score} />
           </li>
         ))}
       </ol>
       <div className="grow" />
-      {onRestart && <Button onClick={onRestart}>Gioca ancora</Button>}
-      {onRoom && (
-        <Button look="line" onClick={onRoom}>
-          Torna alla stanza
-        </Button>
+      {controls ? (
+        <>
+          <Button onClick={controls.onRestart}>Gioca ancora</Button>
+          <Button look="line" onClick={controls.onRoom}>
+            Torna alla stanza
+          </Button>
+        </>
+      ) : (
+        <p>{hostOf(view).name} può far partire un’altra partita.</p>
       )}
-      {!onRestart && <p>{host(view).name} può far partire un’altra partita.</p>}
     </Screen>
   )
 }

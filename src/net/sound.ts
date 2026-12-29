@@ -1,8 +1,6 @@
-import { Ear, RATE, whistle } from './whistle'
+import { RATE } from './sounds/sounds'
 
 const FRAME = 1024
-const PAUSE_MS = 700
-const MAX_PLAYS = 6
 /** Il più forte possibile senza far gracchiare l'altoparlante. */
 const PEAK = 0.85
 
@@ -32,35 +30,6 @@ export function beep(...notes: number[]) {
   })
 }
 
-/** Fischia il codice, e lo ripete finché non viene fermato. */
-export class Speaker {
-  private source?: AudioBufferSourceNode
-  private stopped = false
-
-  async play(code: number[], onPlay: (count: number, seconds: number) => void): Promise<void> {
-    const audio = unlockAudio('play')
-    const samples = whistle(code, audio.sampleRate)
-    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate)
-    buffer.copyToChannel(samples, 0)
-    for (let count = 1; count <= MAX_PLAYS && !this.stopped; count++) {
-      const source = (this.source = audio.createBufferSource())
-      source.buffer = buffer
-      source.connect(audio.destination)
-      onPlay(count, buffer.duration)
-      await new Promise(resolve => {
-        source.onended = resolve
-        source.start()
-      })
-      await new Promise(resolve => setTimeout(resolve, PAUSE_MS))
-    }
-  }
-
-  stop() {
-    this.stopped = true
-    this.source?.stop()
-  }
-}
-
 /** Suona dei campioni una volta. La promessa finisce insieme al suono, anche se viene fermato. */
 export class Player {
   private source?: AudioBufferSourceNode
@@ -85,7 +54,7 @@ export class Player {
   }
 }
 
-// Porta l'audio alla frequenza attesa dal lettore di fischi, qualunque sia quella del telefono.
+// Porta l'audio alla frequenza attesa da chi riconosce i suoni, qualunque sia quella del telefono.
 const WORKLET = `registerProcessor('tap', class extends AudioWorkletProcessor {
   buffer = new Float32Array(${FRAME}); used = 0; last = 0; at = 0
   process([[input]]) {
@@ -133,23 +102,5 @@ export class Microphone {
     this.stopped = true
     this.stream?.getTracks().forEach(t => t.stop())
     this.nodes.forEach(node => node.disconnect())
-  }
-}
-
-/** Ascolta dal microfono i codici fischiati da un altro telefono. */
-export class Listener {
-  private readonly microphone = new Microphone()
-  private readonly ear = new Ear()
-
-  start(onCode: (code: number[]) => void, onLevel: (level: number) => void, onAttempt: (understood: boolean) => void) {
-    return this.microphone.start(samples => {
-      onLevel(Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length))
-      const code = this.ear.push(samples, onAttempt)
-      if (code) onCode(code)
-    })
-  }
-
-  stop() {
-    this.microphone.stop()
   }
 }

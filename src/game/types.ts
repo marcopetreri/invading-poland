@@ -22,6 +22,16 @@ export interface Player {
 export interface Submission {
   player: PlayerId
   cards: WhiteCard[]
+  /** Quando il giudice l'ha scoperta: 1 è la prima. Null se è ancora coperta. */
+  opened: number | null
+  /** Il giudice l'ha fatta vedere anche agli altri. */
+  isShown: boolean
+}
+
+/** Perché l'ultimo turno è stato annullato. `absent`, `changed` e `left` riguardano il giudice. */
+export interface Cancelled {
+  why: 'absent' | 'changed' | 'left' | 'unanswered'
+  judge: string
 }
 
 interface Pile<Card> {
@@ -31,24 +41,26 @@ interface Pile<Card> {
 
 /**
  * - `lobby`: si aspettano i giocatori
+ * - `announce`: si sa chi è il nuovo giudice, che inizia il turno quando vuole
  * - `answer`: tutti tranne il giudice scelgono le carte
- * - `judge`: il giudice sceglie la risposta migliore
- * - `result`: turno finito; senza vincitore se è stato annullato
+ * - `judge`: il giudice scopre le risposte una alla volta, le rivela e sceglie la migliore
+ * - `result`: si vede chi ha vinto il turno, finché il giudice non lo chiude
  * - `over`: qualcuno ha raggiunto il punteggio
  */
-export type Phase = 'lobby' | 'answer' | 'judge' | 'result' | 'over'
+export type Phase = 'lobby' | 'announce' | 'answer' | 'judge' | 'result' | 'over'
 
 /** Tutta la partita. Sta solo sul telefono di chi ospita e si può salvare come JSON. */
 export interface GameState {
   phase: Phase
   goal: number
   round: number
-  /** In ordine di turno. Il primo è chi ospita. */
+  /** In ordine di arrivo. Il primo è chi ospita. */
   players: Player[]
   nextId: PlayerId
-  /** Posizione in `players` da cui riparte la rotazione del giudice. */
-  seat: number
   judge: PlayerId | null
+  /** Chi ha giudicato il turno precedente: se si pesca il giudice, tocca a un altro. */
+  lastJudge: PlayerId | null
+  cancelled: Cancelled | null
   black: BlackCard | null
   /** Chi deve ancora giocare in questo turno. */
   waiting: PlayerId[]
@@ -63,12 +75,18 @@ export type Action =
   | { type: 'join'; key: string; name: string }
   | { type: 'disconnect'; by: PlayerId }
   | { type: 'play'; by: PlayerId; cards: WhiteCard[] }
-  /** Il giudice sceglie la risposta in quella posizione. */
+  // Solo il giudice. `choice` è la posizione della risposta.
+  | { type: 'begin'; by: PlayerId }
+  | { type: 'open'; by: PlayerId; choice: number }
+  /** Fa vedere a tutti la risposta appena scoperta. */
+  | { type: 'reveal'; by: PlayerId }
   | { type: 'choose'; by: PlayerId; choice: number }
-  | { type: 'next'; by: PlayerId }
+  /** Chiude il turno. Può farlo anche chi ospita, se il giudice non risponde. */
+  | { type: 'close'; by: PlayerId }
   // Solo chi ospita
   | { type: 'goal'; by: PlayerId; goal: number }
   | { type: 'start'; by: PlayerId }
+  /** Salta chi non risponde. Se è il giudice se ne pesca un altro, e il turno in corso si annulla. */
   | { type: 'skip'; by: PlayerId; player: PlayerId }
   | { type: 'remove'; by: PlayerId; player: PlayerId }
 
@@ -84,6 +102,14 @@ export interface PlayerView {
   hasPlayed: boolean
 }
 
+export interface AnswerView {
+  /** Null se è ancora coperta. */
+  cards: WhiteCard[] | null
+  isShown: boolean
+  /** Null finché il giudice non sceglie. */
+  player: PlayerId | null
+}
+
 /** Quello che un giocatore può vedere, e che riceve da chi ospita. */
 export interface View {
   me: PlayerId
@@ -95,7 +121,8 @@ export interface View {
   hand: WhiteCard[]
   /** Le carte che ho giocato in questo turno. */
   played: WhiteCard[] | null
-  /** Vuoto finché non hanno risposto tutti; senza autori finché il giudice non sceglie. */
-  answers: { cards: WhiteCard[]; player: PlayerId | null }[]
+  /** Mentre il giudice legge: a lui tutte, coperte o no; agli altri solo quelle rivelate, nell'ordine in cui le hanno viste. */
+  answers: AnswerView[]
   winner: PlayerId | null
+  cancelled: Cancelled | null
 }
