@@ -154,13 +154,18 @@ Casi particolari:
 - **Suggerimento a chi entra:** dopo tre fischi senza collegamento, "Non ci sentiamo. Alza il volume, oppure chiedi a chi ospita di toccare Usa faccia a faccia".
 - **Pausa tra un fischio e l'altro**, più lunga di adesso (0,7 secondi), per non stordire le persone.
 - **Al posto della barra del microfono,** un indicatore meno invadente che faccia comunque capire se il telefono sente.
-- **Suono più morbido.** Sostituisce la voce "fischi più belli e più corti".
+- **Quattro suoni al posto dei fischi di oggi:** droide, Game Boy, codec e modem, da circa 2 secondi l'uno. Per ora si usano solo questi.
+- **Il suono è a caso e lo dice il QR:** chi entra non sceglie niente, e il telefono di chi ospita sa già quale suono aspettarsi.
+- **Com'è fatto ogni suono:** parti pulite e sempre uguali, che lo fanno riconoscere, intervallate a gruppetti di note che sono i dati. Sono "in stile" e rifatti da zero: niente registrazioni o melodie di film e giochi.
 
-**Suoni messi da parte dopo le demo:** droide (solo sintetizzatore), Game Boy, modem, versi di creature, codec. Sono tutti "in stile" e rifatti da zero: niente registrazioni o melodie di film e giochi.
+**Da definire:** la durata della pausa e la forma dell'indicatore.
 
-**Da definire:** quale di questi suoni usare e come mettergli dentro i dati (in esplorazione: i versi, dove ogni scatto d'altezza è un pezzo di dato), la durata della pausa, la forma dell'indicatore.
+**Da tenere presente:** i suoni sono così corti perché portano solo 20 byte. Per riuscirci bisogna modificare i dati di connessione generati dal browser, cosa che Chrome ha annunciato di voler bloccare. Se la modifica non è possibile, il gioco passa da solo a una versione più lunga, circa il doppio.
 
-**Da provare sui telefoni veri:** il gesto di girare il telefono e il suono scelto, anche con voci forti vicine: nelle simulazioni lì i suoni nuovi vanno peggio di quello attuale.
+**Da provare sui telefoni veri:**
+- I quattro suoni, anche con voci forti vicine. Nelle simulazioni droide, codec e modem passano sempre entro il secondo ascolto. Il Game Boy fatica con le voci forti (4 volte su 15): se non regge neanche dal vivo, si rivede.
+- La modifica ai dati di connessione, su iPhone e Android.
+- Il gesto di girare il telefono, per "Faccia a faccia".
 
 ### 6. Stanza con il QR sempre visibile
 
