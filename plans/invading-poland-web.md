@@ -146,24 +146,25 @@ Casi particolari:
 
 ### 5. Collegamento: QR e fischi come metodo principale
 
-**Deciso**
+**Definito, da provare sui telefoni veri.**
+
 - "QR e fischi" è il metodo normale: chi entra inquadra il QR e il suo telefono fischia, senza scegliere niente.
 - **"Faccia a faccia" è la riserva** e la attiva solo chi ospita, con un pulsante nella stanza. Il QR avvisa da solo il telefono di chi entra, che mostra il proprio QR: chi entra gira il telefono e lo fa leggere a chi ospita. Spariscono l'interruttore tra i due modi e "Leggi il suo QR".
 - Una volta attivata, la riserva resta attiva per i giocatori successivi, finché chi ospita non torna ai fischi.
 - **Suggerimento a chi ospita:** "Stanza rumorosa o volume basso? Usa faccia a faccia", sempre visibile ma discreto. Va in evidenza se il telefono sente dei fischi e non li capisce per due volte.
-- **Suggerimento a chi entra:** dopo tre fischi senza collegamento, "Non ci sentiamo. Alza il volume, oppure chiedi a chi ospita di toccare Usa faccia a faccia".
-- **Pausa tra un fischio e l'altro**, più lunga di adesso (0,7 secondi), per non stordire le persone.
-- **Al posto della barra del microfono,** un indicatore meno invadente che faccia comunque capire se il telefono sente.
+- **Suggerimento a chi entra:** dopo tre suoni senza collegamento il telefono si ferma e mostra "Riprova", con il messaggio "Non ci sentiamo. Alza il volume, oppure chiedi a chi ospita di toccare Usa faccia a faccia".
+- **Pausa di 1,5 secondi** tra un suono e l'altro, invece degli 0,7 di adesso, per non stordire le persone.
+- **Al posto della barra del microfono,** un cerchietto con l'icona del microfono: fermo quando aspetta, pulsa quando sente il suono, diventa una spunta quando lo ha capito.
 - **Quattro suoni al posto dei fischi di oggi:** droide, Game Boy, codec e modem, da circa 2 secondi l'uno. Per ora si usano solo questi.
 - **Il suono è a caso e lo dice il QR:** chi entra non sceglie niente, e il telefono di chi ospita sa già quale suono aspettarsi.
 - **Com'è fatto ogni suono:** parti pulite e sempre uguali, che lo fanno riconoscere, intervallate a gruppetti di note che sono i dati. Sono "in stile" e rifatti da zero: niente registrazioni o melodie di film e giochi.
 
-**Da definire:** la durata della pausa e la forma dell'indicatore.
+Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/sounds), separato dal gioco.
 
 **Da tenere presente:** i suoni sono così corti perché portano solo 20 byte. Per riuscirci bisogna modificare i dati di connessione generati dal browser, cosa che Chrome ha annunciato di voler bloccare. Se la modifica non è possibile, il gioco passa da solo a una versione più lunga, circa il doppio.
 
 **Da provare sui telefoni veri:**
-- I quattro suoni, anche con voci forti vicine. Nelle simulazioni droide, codec e modem passano sempre entro il secondo ascolto. Il Game Boy fatica con le voci forti (4 volte su 15): se non regge neanche dal vivo, si rivede.
+- I quattro suoni, anche con voci forti vicine. Nelle simulazioni droide, codec e modem passano quasi sempre entro il secondo ascolto. Il Game Boy fatica con le voci forti (7 volte su 25): se non regge neanche dal vivo, si rivede.
 - La modifica ai dati di connessione, su iPhone e Android.
 - Il gesto di girare il telefono, per "Faccia a faccia".
 
