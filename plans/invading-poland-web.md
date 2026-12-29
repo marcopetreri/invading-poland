@@ -90,6 +90,8 @@ I punti da 1 a 9 si definiscono insieme, uno alla volta e in quest'ordine. Il co
 
 Definiti i punti che toccano le schermate (da 1 a 8), si preparano i mockup con i flussi e le animazioni, da provare sul telefono e rivedere insieme passo per passo. Il codice del gioco parte dopo.
 
+**Revisione dei mockup:** approvati Home e Stanza. Da rivedere Entrare, Rispondere, Giudicare, Ascoltare, Vincitore e Imprevisti.
+
 ### 1. Il vincitore diventa giudice
 
 **Definito.** Chi vince un turno è il giudice di quello dopo. Sostituisce la rotazione della v1.
@@ -178,6 +180,7 @@ Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/s
 - Creata la stanza, la schermata dei giocatori mostra sempre il QR di chi ospita, così aggiungere il prossimo è immediato.
 - In alto c'è il selettore dei punti per vincere.
 - Sotto, la lista dei giocatori riempie lo spazio rimanente e scorre. Quando si aggiunge qualcuno, scorre da sola fino in fondo.
+- Arrivati a 10 giocatori il QR sparisce e la lista prende il suo posto.
 
 **Da tenere presente:** con il collegamento attuale ogni QR vale per un solo giocatore, quindi va rigenerato dopo ogni ingresso. Con i fischi, il microfono di chi ospita resta acceso finché la schermata è aperta.
 
