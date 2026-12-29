@@ -90,7 +90,7 @@ I punti da 1 a 9 si definiscono insieme, uno alla volta e in quest'ordine. Il co
 
 Definiti i punti che toccano le schermate (da 1 a 8), si preparano i mockup con i flussi e le animazioni, da provare sul telefono e rivedere insieme passo per passo. Il codice del gioco parte dopo.
 
-**Revisione dei mockup:** approvati Home e Stanza. Da rivedere Entrare, Rispondere, Giudicare, Ascoltare, Vincitore e Imprevisti.
+**Revisione dei mockup:** approvati Home, Stanza, Entrare e Rispondere. Da rivedere Giudicare, Ascoltare, Vincitore e Imprevisti.
 
 ### 1. Il vincitore diventa giudice
 
@@ -143,7 +143,7 @@ Casi particolari:
 **Definito.** Deve essere subito chiaro chi è il giudice. Il tavolo resta rosso su tutti i telefoni.
 
 - **Martelletto:** sempre accanto al nome del giudice, in alto durante il turno, nella lista dei giocatori e nella classifica.
-- **Fascia in alto,** più grande di adesso, che dice anche cosa sta succedendo: "Giudica Marta", "Marta sta leggendo", "Marta sta scegliendo".
+- **Fascia bianca in alto,** da bordo a bordo e più grande di adesso, che dice anche cosa sta succedendo: "Giudica Marta", "Marta sta leggendo", "Marta sta scegliendo".
 - **Annuncio a tutto schermo** al cambio: gli altri leggono "Il prossimo giudice è Sara", Sara legge "Tocca a te giudicare".
 
 ### 5. Collegamento: QR e fischi come metodo principale
