@@ -156,7 +156,9 @@ Casi particolari:
 - **Al posto della barra del microfono,** un indicatore meno invadente che faccia comunque capire se il telefono sente.
 - **Suono più morbido.** Sostituisce la voce "fischi più belli e più corti".
 
-**Da definire:** il tema sonoro (demo con Carillon, Gocce, Kalimba e Droide morbido), la durata della pausa, la forma dell'indicatore.
+**Suoni messi da parte dopo le demo:** droide (solo sintetizzatore), Game Boy, modem, versi di creature, codec. Sono tutti "in stile" e rifatti da zero: niente registrazioni o melodie di film e giochi.
+
+**Da definire:** quale di questi suoni usare e come mettergli dentro i dati (in esplorazione: i versi, dove ogni scatto d'altezza è un pezzo di dato), la durata della pausa, la forma dell'indicatore.
 
 **Da provare sui telefoni veri:** il gesto di girare il telefono e il suono scelto, anche con voci forti vicine: nelle simulazioni lì i suoni nuovi vanno peggio di quello attuale.
 
