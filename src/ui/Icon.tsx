@@ -26,11 +26,37 @@ const SHAPES = {
       <path className="stroke" strokeWidth="2.4" d="M4.8 11.2a7.2 7.2 0 0 0 14.4 0M12 18.6V22" />
     </>
   ),
+  card: <rect x="5" y="2" width="14" height="20" rx="3" transform="rotate(8 12 12)" />,
+  door: (
+    <>
+      <path fillRule="evenodd" d="M3 2.5h11v19H3zM10.6 12a1.3 1.3 0 1 0 0 .1z" />
+      <path className="stroke" strokeWidth="2.8" d="M17 12h5M19.4 8.8L22.6 12l-3.2 3.2" />
+    </>
+  ),
+  gavel: (
+    <>
+      <g transform="rotate(45 14 8)">
+        <rect x="9" y="4" width="10" height="8" />
+        <rect x="6.6" y="2.8" width="3" height="10.4" rx="1.1" />
+        <rect x="18.4" y="2.8" width="3" height="10.4" rx="1.1" />
+        <rect x="12.6" y="11" width="2.8" height="13" rx="1.2" />
+      </g>
+      <rect x="11.5" y="19.6" width="11.5" height="3.2" rx="1.2" />
+    </>
+  ),
+  unlink: (
+    <path
+      className="stroke"
+      strokeWidth="2.8"
+      d="M10.4 6.6l1.7-1.7a4.6 4.6 0 0 1 6.6 6.6L17 13.2M13.6 17.4l-1.7 1.7a4.6 4.6 0 0 1-6.6-6.6L7 10.8M3.5 3.5l17 17"
+    />
+  ),
 }
 
-export function Icon({ name }: { name: keyof typeof SHAPES }) {
+/** Con `label` la legge anche chi usa la lettura dello schermo. Senza, è solo decorazione. */
+export function Icon({ name, label }: { name: keyof typeof SHAPES; label?: string }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="icon" viewBox="0 0 24 24" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
       {SHAPES[name]}
     </svg>
   )

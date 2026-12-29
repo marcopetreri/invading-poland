@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import type { BlackCard, WhiteCard } from '../game/types'
+import { useEffect, useRef, type ReactNode, type Ref } from 'react'
+import type { BlackCard, PlayerView, View, WhiteCard } from '../game/types'
 import { fill } from './fill'
+import { Icon } from './Icon'
 
 export function Screen({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <main className={`screen ${className}`}>{children}</main>
@@ -15,27 +16,73 @@ export function Button(props: { children: ReactNode; onClick(): void; look?: Loo
   )
 }
 
-export function Black({ card, cards = [] }: { card: BlackCard; cards?: WhiteCard[] }) {
+/** Il dorso delle carte. */
+export const Back = () => (
+  <span className="back">
+    Invading
+    <br />
+    Poland
+  </span>
+)
+
+export function Phrase({ card, cards = [] }: { card: BlackCard; cards?: WhiteCard[] }) {
+  return fill(card, cards).map((piece, i) =>
+    'text' in piece ? piece.text
+    : piece.answer === null ? <span key={i} className="blank" role="img" aria-label="spazio vuoto" />
+    : <u key={`${i} ${piece.answer}`}>{piece.answer}</u>,
+  )
+}
+
+export function Black(props: { card: BlackCard; cards?: WhiteCard[]; className?: string; isBack?: boolean; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div className="black">
-      {fill(card, cards).map((piece, i) =>
-        'text' in piece ? piece.text : piece.answer === null ? <span key={i} className="blank" aria-label="spazio vuoto" /> : <u key={i}>{piece.answer}</u>,
-      )}
+    <div ref={props.ref} className={`black ${props.className ?? ''}`}>
+      {props.isBack ? <Back /> : <Phrase card={props.card} cards={props.cards} />}
     </div>
   )
 }
 
-export function Row({ name, detail, status }: { name: string; detail?: string; status?: string }) {
-  return (
+export const nameOf = (view: View, player: PlayerView) => (player.id === view.me ? `${player.name} (tu)` : player.name)
+
+export const Points = ({ count }: { count: number }) => (
+  <span className="points" role="img" aria-label={`${count} ${count === 1 ? 'punto' : 'punti'}`}>
+    {count}
+    <Icon name="card" />
+  </span>
+)
+
+export const Away = () => (
+  <span className="away">
+    <Icon name="unlink" />
+    Non risponde
+  </span>
+)
+
+/** Una riga di una lista: un nome, o una risposta, e a destra come sta messo. */
+export function Row({ children, end, onClick }: { children: ReactNode; end?: ReactNode; onClick?(): void }) {
+  const content = (
     <>
-      <span className="row-name">
-        <span>{name}</span>
-        {detail && <small>{detail}</small>}
-      </span>
-      <span className="row-status">{status}</span>
+      <span>{children}</span>
+      <span className="end">{end}</span>
     </>
   )
+  return (
+    <li>
+      {onClick ? (
+        <button type="button" className="row" onClick={onClick}>
+          {content}
+        </button>
+      ) : (
+        <div className="row">{content}</div>
+      )}
+    </li>
+  )
 }
+
+export const PeopleButton = ({ onClick }: { onClick(): void }) => (
+  <button type="button" className="square" aria-label="Giocatori" onClick={onClick}>
+    <Icon name="people" />
+  </button>
+)
 
 /** Pannello che sale dal basso. Si chiude anche toccando fuori. */
 export function Sheet({ title, text, children, onClose }: { title: string; text?: string; children: ReactNode; onClose(): void }) {

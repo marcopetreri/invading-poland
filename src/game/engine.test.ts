@@ -36,9 +36,26 @@ function table(players = 4, { black = blacks(30), white = whites(300) } = {}) {
       for (const id of [...state.waiting]) game.playFor(id)
       return state
     },
-    finishRound() {
+    /** Il giudice scopre e rivela tutte le risposte. */
+    readAll() {
+      state.submissions.forEach((_, choice) => {
+        game.do({ type: 'open', by: state.judge!, choice })
+        game.do({ type: 'reveal', by: state.judge! })
+      })
+      return state
+    },
+    finishRound(choice = 0) {
       game.everyonePlays()
-      return game.do({ type: 'choose', by: state.judge!, choice: 0 })
+      game.readAll()
+      return game.do({ type: 'choose', by: state.judge!, choice })
+    },
+    /** Il giudice chiude il turno, il nuovo inizia il suo. */
+    nextRound() {
+      game.do({ type: 'close', by: state.judge! })
+      return game.begin()
+    },
+    begin() {
+      return state.phase === 'announce' ? game.do({ type: 'begin', by: state.judge! }) : state
     },
   }
   for (let n = 2; n <= players; n++) game.do({ type: 'join', key: `segreto-${n}`, name: `G${n}` })
@@ -48,6 +65,7 @@ function table(players = 4, { black = blacks(30), white = whites(300) } = {}) {
 function started(...options: Parameters<typeof table>) {
   const game = table(...options)
   game.do({ type: 'start', by: 1 })
+  game.begin()
   return game
 }
 
@@ -62,13 +80,24 @@ function allCards(state: GameState) {
   }
 }
 
+/** Come sopra, ma senza ordinare: per i controlli ripetuti a ogni mossa. */
+function hasAllCards({ whitePile, blackPile, players, submissions, black }: GameState, total: { white: number; black: number }) {
+  const whites = new Set([...whitePile.deck, ...whitePile.discards])
+  let count = whitePile.deck.length + whitePile.discards.length
+  for (const { hand } of players) for (const card of (count += hand.length, hand)) whites.add(card)
+  for (const { cards } of submissions) for (const card of (count += cards.length, cards)) whites.add(card)
+  const blacks = blackPile.deck.length + blackPile.discards.length + (black ? 1 : 0)
+  return whites.size === total.white && count === total.white && blacks === total.black
+}
+
 describe('ingresso', () => {
   test('servono 3 giocatori collegati', () => {
     const game = table(3)
     game.do({ type: 'disconnect', by: 3 })
     expect(() => game.do({ type: 'start', by: 1 })).toThrow('almeno 3')
     game.do({ type: 'join', key: 'segreto-3', name: 'G3' })
-    expect(game.do({ type: 'start', by: 1 }).phase).toBe('answer')
+    expect(game.do({ type: 'start', by: 1 }).phase).toBe('announce')
+    expect(game.begin().phase).toBe('answer')
   })
 
   test('entrano al massimo 10 giocatori', () => {
@@ -90,7 +119,7 @@ describe('ingresso', () => {
     expect(game.state.waiting).not.toContain(4)
     expect(player(game.state, 4).hand).toEqual([])
     game.finishRound()
-    game.do({ type: 'next', by: 1 })
+    game.nextRound()
     expect(player(game.state, 4).hand).toHaveLength(HAND_SIZE)
   })
 })
@@ -100,18 +129,19 @@ describe('partita', () => {
     const game = table(4)
     game.do({ type: 'goal', by: 1, goal: 3 })
     game.do({ type: 'start', by: 1 })
-    let rounds = 0
-    while (game.finishRound().phase !== 'over') {
-      rounds++
-      game.do({ type: 'next', by: 1 })
-    }
-    expect(rounds).toBeGreaterThanOrEqual(2)
-    expect(player(game.state, game.state.winner!).score).toBe(3)
-    expect(() => game.do({ type: 'next', by: 1 })).toThrow(InvalidMove)
+    game.begin()
+    do game.finishRound()
+    while (game.nextRound().phase !== 'over')
+    const champion = game.state.winner!
+    expect(game.state.round).toBeGreaterThanOrEqual(3)
+    expect(player(game.state, champion).score).toBe(3)
+    expect(viewFor(game.state, 1).answers).toHaveLength(3)
+    expect(() => game.do({ type: 'close', by: 1 })).toThrow(InvalidMove)
 
     game.do({ type: 'start', by: 1 })
     expect(game.state.players.map(p => p.score)).toEqual([0, 0, 0, 0])
-    expect(game.state.round).toBe(1)
+    expect(game.state.judge).toBe(champion)
+    expect(game.begin().round).toBe(1)
     expect(allCards(game.state)).toEqual(allCards(table(4).state))
   })
 
@@ -122,28 +152,70 @@ describe('partita', () => {
       const before = game.state.players.reduce((sum, p) => sum + p.score, 0)
       game.finishRound()
       expect(game.state.players.reduce((sum, p) => sum + p.score, 0)).toBe(before + 1)
-      game.do({ type: 'next', by: game.state.judge! })
+      game.nextRound()
     }
   })
 
-  test('il giudice ruota in ordine e salta chi non c’è', () => {
-    const game = started(4)
-    const judges: PlayerId[] = []
-    for (let i = 0; i < 8; i++) {
-      judges.push(game.state.judge!)
-      game.finishRound()
-      if (i < 7) game.do({ type: 'next', by: 1 })
-      if (game.state.phase === 'over') break
+  test('chi vince il turno è il giudice di quello dopo, e lo inizia lui', () => {
+    const game = started(5)
+    for (let i = 0; i < 6; i++) {
+      const old = game.state.judge!
+      const { winner } = game.finishRound(i % 4)
+      expect(winner).not.toBe(old)
+      game.do({ type: 'close', by: old })
+      expect(game.state).toMatchObject({ phase: 'announce', judge: winner, lastJudge: old, black: null, submissions: [] })
+      expect(() => game.do({ type: 'begin', by: old })).toThrow('Ora non puoi')
+      game.do({ type: 'begin', by: winner! })
+      expect(game.state.black).not.toBeNull()
+      expect(game.state.waiting).not.toContain(winner)
     }
-    const first = judges[0]
-    expect(judges).toEqual(judges.map((_, i) => ((first - 1 + i) % 4) + 1))
+  })
 
-    const other = started(4)
-    const following = (other.state.judge! % 4) + 1
-    other.finishRound()
-    other.do({ type: 'disconnect', by: following })
-    other.do({ type: 'next', by: 1 })
-    expect(other.state.judge).toBe((following % 4) + 1)
+  test('se il vincitore non c’è, il giudice si pesca tra gli altri', () => {
+    const seen = new Set<PlayerId>()
+    for (let i = 0; i < 40; i++) {
+      const game = started(5)
+      const old = game.state.judge!
+      game.finishRound(i % 4)
+      const winner = game.state.winner!
+      if (winner === 1) continue
+      game.do(i % 2 ? { type: 'disconnect', by: winner } : { type: 'remove', by: 1, player: winner })
+      const next = reduce(game.state, { type: 'close', by: old }, seeded(i))
+      expect(next.phase).toBe('announce')
+      expect([old, winner]).not.toContain(next.judge)
+      seen.add(next.judge!)
+    }
+    expect(seen.size).toBeGreaterThan(1)
+  })
+
+  test('il giudice scopre una risposta alla volta e la rivela prima della prossima', () => {
+    const game = started(4)
+    game.everyonePlays()
+    const judge = game.state.judge!
+    const other = game.state.players.find(p => p.id !== judge)!.id
+    const seenBy = (id: PlayerId) => viewFor(game.state, id).answers
+    expect(seenBy(judge)).toEqual(Array(3).fill({ cards: null, isShown: false, player: null }))
+    expect(seenBy(other)).toEqual([])
+    expect(() => game.do({ type: 'reveal', by: judge })).toThrow('Prima scopri')
+    expect(() => game.do({ type: 'choose', by: judge, choice: 0 })).toThrow('Prima rivela tutte')
+
+    game.do({ type: 'open', by: judge, choice: 2 })
+    expect(seenBy(judge).map(a => a.cards)).toEqual([null, null, game.state.submissions[2].cards])
+    expect(seenBy(other)).toEqual([])
+    expect(() => game.do({ type: 'open', by: judge, choice: 0 })).toThrow('Prima rivela')
+    expect(() => game.do({ type: 'open', by: judge, choice: 2 })).toThrow('già scoperta')
+    expect(() => game.do({ type: 'reveal', by: other })).toThrow('Ora non puoi')
+    game.do({ type: 'reveal', by: judge })
+    expect(seenBy(other)).toEqual([{ cards: game.state.submissions[2].cards, isShown: true, player: null }])
+
+    game.do({ type: 'open', by: judge, choice: 0 })
+    game.do({ type: 'reveal', by: judge })
+    // Gli altri le vedono nell'ordine in cui sono state rivelate.
+    expect(seenBy(other).map(a => a.cards)).toEqual([2, 0].map(i => game.state.submissions[i].cards))
+    expect(() => game.do({ type: 'choose', by: judge, choice: 2 })).toThrow('Prima rivela tutte')
+    game.do({ type: 'open', by: judge, choice: 1 })
+    game.do({ type: 'reveal', by: judge })
+    expect(game.do({ type: 'choose', by: judge, choice: 2 }).phase).toBe('result')
   })
 
   test('le carte con più spazi tengono l’ordine scelto', () => {
@@ -161,11 +233,12 @@ describe('partita', () => {
     game.do({ type: 'goal', by: 1, goal: 20 })
     const before = allCards(game.state)
     game.do({ type: 'start', by: 1 })
+    game.begin()
     for (let i = 0; i < 25; i++) {
       expect(game.state.black).not.toBeNull()
       expect(game.state.players.every(p => p.hand.length === HAND_SIZE)).toBe(true)
       game.finishRound()
-      game.do({ type: 'next', by: 1 })
+      game.nextRound()
     }
     expect(allCards(game.state)).toEqual(before)
   })
@@ -201,44 +274,80 @@ describe('assenze', () => {
     expect(game.state.submissions).toHaveLength(2)
   })
 
-  test.each(['skip', 'remove'] as const)('manca il giudice (%s): turno annullato e carte di nuovo in mano', type => {
+  test.each(['absent', 'changed', 'left'] as const)('manca il giudice (%s): turno annullato, carte in mano e un altro giudice', why => {
     const game = started(5)
     if (game.state.judge === 1) {
       game.finishRound()
-      game.do({ type: 'next', by: 1 })
+      game.nextRound()
     }
     const scores = game.state.players.map(p => p.score)
-    const judge = game.state.judge!
+    const judge = player(game.state, game.state.judge!)
     game.everyonePlays()
-    game.do({ type, by: 1, player: judge })
-    expect(game.state.phase).toBe('result')
-    expect(game.state.winner).toBeNull()
+    game.do({ type: 'open', by: judge.id, choice: 0 })
+    if (why === 'absent') game.do({ type: 'disconnect', by: judge.id })
+    game.do({ type: why === 'left' ? 'remove' : 'skip', by: 1, player: judge.id })
+    expect(game.state).toMatchObject({ phase: 'announce', winner: null, black: null, cancelled: { why, judge: judge.name } })
+    expect(game.state.judge).not.toBe(judge.id)
     expect(game.state.players.every(p => p.hand.length === HAND_SIZE)).toBe(true)
-    if (type === 'skip') expect(game.state.players.map(p => p.score)).toEqual(scores)
-    game.do({ type: 'next', by: 1 })
-    expect(game.state.judge).toBe((judge % 5) + 1)
+    if (why !== 'left') expect(game.state.players.map(p => p.score)).toEqual(scores)
+    expect(game.begin()).toMatchObject({ phase: 'answer', cancelled: null })
+  })
+
+  test('il giudice annunciato non risponde: se ne pesca un altro, non quello di prima', () => {
+    const game = started(5)
+    const old = game.state.judge!
+    game.finishRound()
+    game.do({ type: 'close', by: old })
+    const absent = game.state.judge!
+    if (absent === 1) return
+    game.do({ type: 'skip', by: 1, player: absent })
+    expect([old, absent]).not.toContain(game.state.judge)
+    const other = game.state.judge!
+    if (other !== 1) game.do({ type: 'remove', by: 1, player: other })
+    expect(game.state.players.some(p => p.id === game.state.judge)).toBe(true)
+    expect(game.begin().phase).toBe('answer')
+  })
+
+  test('chi ospita chiude il turno se il giudice sparisce dopo aver scelto', () => {
+    const game = started(4)
+    if (game.state.judge === 1) {
+      game.finishRound()
+      game.nextRound()
+    }
+    const { judge, winner } = game.finishRound()
+    game.do({ type: 'disconnect', by: judge! })
+    const guest = game.state.players.find(p => p.id !== 1 && p.id !== judge)!.id
+    expect(() => game.do({ type: 'close', by: guest })).toThrow('Tocca al giudice')
+    expect(game.do({ type: 'close', by: 1 })).toMatchObject({ phase: 'announce', judge: winner })
+  })
+
+  test('togliere chi ha risposto mentre il giudice legge non blocca il turno', () => {
+    const game = started(5)
+    game.everyonePlays()
+    const judge = game.state.judge!
+    game.do({ type: 'open', by: judge, choice: 0 })
+    const { player: gone } = game.state.submissions.find(s => s.player !== 1)!
+    game.do({ type: 'remove', by: 1, player: gone })
+    expect(game.state.submissions).toHaveLength(3)
+    if (game.state.submissions.some(s => s.opened)) game.do({ type: 'reveal', by: judge })
+    game.state.submissions.forEach((s, choice) => {
+      if (s.opened) return
+      game.do({ type: 'open', by: judge, choice })
+      game.do({ type: 'reveal', by: judge })
+    })
+    expect(game.do({ type: 'choose', by: judge, choice: 1 }).phase).toBe('result')
   })
 
   test('se escono tutti quelli che devono rispondere il turno si annulla', () => {
     const game = started(3)
+    const old = game.state.judge!
     for (const id of [...game.state.waiting]) game.do({ type: 'skip', by: 1, player: id })
-    expect(game.state.phase).toBe('result')
-    expect(game.state.winner).toBeNull()
+    expect(game.state).toMatchObject({ phase: 'announce', cancelled: { why: 'unanswered' } })
+    expect(game.state.judge).not.toBe(old)
   })
 
-  test('togliere un giocatore non cambia il turno degli altri', () => {
-    const game = started(5)
-    const order = [0, 1, 2, 3, 4].map(i => ((game.state.judge! - 1 + i) % 5) + 1)
-    const removed = order.find((id, i) => i > 0 && id !== 1)!
-    game.do({ type: 'remove', by: 1, player: removed })
-    const seen = [game.state.judge!]
-    for (let i = 0; i < 3; i++) {
-      game.finishRound()
-      game.do({ type: 'next', by: 1 })
-      seen.push(game.state.judge!)
-    }
-    expect(seen).toEqual(order.filter(id => id !== removed))
-    expect(() => game.do({ type: 'remove', by: 1, player: 1 })).toThrow(InvalidMove)
+  test('chi ospita non può essere tolto', () => {
+    expect(() => started(5).do({ type: 'remove', by: 1, player: 1 })).toThrow(InvalidMove)
   })
 })
 
@@ -258,7 +367,10 @@ describe('mosse non valide', () => {
       { type: 'play', by: a, cards: null as never },
       { type: 'play', by: 99, cards: [mine[0]] },
       { type: 'choose', by: judge, choice: 0 },
-      { type: 'next', by: 1 },
+      { type: 'open', by: judge, choice: 0 },
+      { type: 'reveal', by: judge },
+      { type: 'begin', by: judge },
+      { type: 'close', by: 1 },
       { type: 'start', by: 1 },
       { type: 'goal', by: 1, goal: 3 },
       { type: 'disconnect', by: 99 },
@@ -270,8 +382,8 @@ describe('mosse non valide', () => {
     expect(() => game.playFor(a)).toThrow('Ora non puoi')
     game.everyonePlays()
     expect(() => game.do({ type: 'choose', by: a, choice: 0 })).toThrow('Ora non puoi')
-    for (const choice of [-1, 3, 0.5, NaN, '0' as never])
-      expect(() => game.do({ type: 'choose', by: judge, choice })).toThrow('non esiste')
+    for (const type of ['open', 'choose'] as const)
+      for (const choice of [-1, 3, 0.5, NaN, '0' as never]) expect(() => game.do({ type, by: judge, choice })).toThrow('non esiste')
   })
 
   test('la stessa carta non vale due volte', () => {
@@ -282,26 +394,24 @@ describe('mosse non valide', () => {
   })
 })
 
+const VIEW_FIELDS = 'answers,black,cancelled,goal,hand,me,phase,played,players,round,winner'
+
 /** Nessuno vede carte altrui, mazzi o identificativi segreti. */
 function checkSecrecy(state: GameState) {
+  const isJudged = state.phase === 'result' || state.phase === 'over'
+  const leaks: string[] = []
   for (const me of state.players) {
     const view = viewFor(state, me.id)
     const text = JSON.stringify(view)
-    const isJudged = state.phase === 'result' || state.phase === 'over'
-    const onTable = state.phase === 'answer' ? [] : state.submissions.flatMap(s => s.cards)
-    const hidden = [
-      ...state.whitePile.deck,
-      ...state.whitePile.discards,
-      ...state.players.filter(p => p !== me).flatMap(p => p.hand),
-      ...state.submissions.filter(s => s.player !== me.id).flatMap(s => s.cards),
-    ].filter(card => !onTable.includes(card))
-    expect(hidden.filter(card => text.includes(card))).toEqual([])
-    expect(text).not.toContain('segreto-')
-    expect(Object.keys(view).sort()).toEqual(
-      ['answers', 'black', 'goal', 'hand', 'me', 'phase', 'played', 'players', 'round', 'winner'].sort(),
-    )
-    if (!isJudged) expect(view.answers.every(a => a.player === null)).toBe(true)
+    const canSee = (s: GameState['submissions'][number]) =>
+      isJudged || s.isShown || s.player === me.id || (me.id === state.judge && s.opened !== null)
+    const allowed = new Set([...me.hand, ...state.submissions.filter(canSee).flatMap(s => s.cards)])
+    leaks.push(...(text.match(/<bianca \d+>/g) ?? []).filter(card => !allowed.has(card)))
+    if (text.includes('segreto-')) leaks.push('identificativo segreto')
+    if (Object.keys(view).sort().join() !== VIEW_FIELDS) leaks.push('campi in più')
+    if (!isJudged && view.answers.some(a => a.player !== null)) leaks.push('autore di una risposta')
   }
+  expect(leaks).toEqual([])
 }
 
 describe('segretezza', () => {
@@ -313,6 +423,9 @@ describe('segretezza', () => {
     game.everyonePlays()
     checkSecrecy(game.state)
     expect(viewFor(game.state, game.state.judge!).answers.map(a => a.player)).toEqual([null, null, null])
+    game.readAll()
+    checkSecrecy(game.state)
+    expect(viewFor(game.state, game.state.waiting[0] ?? 1).answers.every(a => a.player === null)).toBe(true)
     game.do({ type: 'choose', by: game.state.judge!, choice: 1 })
     const view = viewFor(game.state, 1)
     expect(view.answers[1].player).toBe(view.winner)
@@ -338,7 +451,6 @@ test('300 partite a caso: nessuna carta persa, nessun segreto, nessun blocco', (
     const pickOne = <T>(items: T[]): T => items[Math.floor(random() * items.length)]
     const black = [...blacks(6), ...blacks(3, 2), ...blacks(2, 3)]
     let state = createGame({ black, white: whites(130) }, { key: 'segreto-h', name: 'Host' })
-    const total = allCards(state)
     let keys = 1
     const attempt = (action: Action) => {
       try {
@@ -348,7 +460,7 @@ test('300 partite a caso: nessuna carta persa, nessun segreto, nessun blocco', (
       }
     }
     attempt({ type: 'goal', by: 1, goal: 3 })
-    for (let move = 0; move < 250 && state.phase !== 'over'; move++) {
+    for (let move = 0; move < 500 && state.phase !== 'over'; move++) {
       const anyone = pickOne(state.players)
       const chance = random()
       if (chance < 0.06) attempt({ type: 'join', key: `segreto-${keys++}`, name: 'Ospite' })
@@ -360,18 +472,29 @@ test('300 partite a caso: nessuna carta persa, nessun segreto, nessun blocco', (
       else if (state.phase === 'answer') {
         const by = random() < 0.9 ? pickOne(state.waiting) : anyone.id
         attempt({ type: 'play', by, cards: player(state, by).hand.slice(0, state.black!.pick) })
-      } else if (state.phase === 'judge') attempt({ type: 'choose', by: state.judge!, choice: Math.floor(random() * 4) })
-      else attempt({ type: 'next', by: 1 })
+      } else if (state.phase === 'judge') {
+        const by = state.judge!
+        const covered = state.submissions.findIndex(s => s.opened === null)
+        if (state.submissions.some(s => s.opened !== null && !s.isShown)) attempt({ type: 'reveal', by })
+        else attempt(covered >= 0 ? { type: 'open', by, choice: covered } : { type: 'choose', by, choice: Math.floor(random() * 4) })
+      } else if (state.phase === 'announce') {
+        const judge = player(state, state.judge!)
+        attempt(judge.connected ? { type: 'begin', by: judge.id } : { type: 'skip', by: 1, player: judge.id })
+      } else attempt({ type: 'close', by: 1 })
 
-      expect(allCards(state)).toEqual(total)
       if (move % 5 === 0) checkSecrecy(state)
-      const present = state.players.filter(p => p.connected)
-      expect(state.players.every(p => p.hand.length <= HAND_SIZE)).toBe(true)
-      // C'è sempre un modo per andare avanti, anche se qualcuno sparisce.
-      if (state.phase === 'answer') expect(state.waiting.length).toBeGreaterThan(0)
-      if (state.phase === 'judge') expect(state.submissions.length).toBeGreaterThan(0)
-      if (state.phase === 'answer' || state.phase === 'judge') expect(state.players.some(p => p.id === state.judge)).toBe(true)
-      expect(present.length).toBeGreaterThan(0)
+      // Un solo `expect` per mossa: qui se ne fanno decine di migliaia.
+      const judgeIsThere = state.players.some(p => p.id === state.judge)
+      const problems = [
+        !hasAllCards(state, { white: 130, black: 11 }) && 'carte perse o doppie',
+        state.players.some(p => p.hand.length > HAND_SIZE) && 'troppe carte in mano',
+        // C'è sempre un modo per andare avanti, anche se qualcuno sparisce.
+        state.phase === 'answer' && !state.waiting.length && 'non si aspetta nessuno',
+        state.phase === 'judge' && !state.submissions.length && 'niente da giudicare',
+        ['announce', 'answer', 'judge'].includes(state.phase) && !judgeIsThere && 'manca il giudice',
+        state.submissions.filter(s => s.opened !== null && !s.isShown).length > 1 && 'due risposte scoperte insieme',
+      ]
+      if (problems.some(Boolean)) expect(problems.filter(Boolean), `partita ${seed}, mossa ${move}`).toEqual([])
     }
     if (state.phase === 'over') finished++
   }

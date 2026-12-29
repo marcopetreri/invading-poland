@@ -57,12 +57,12 @@ export class Link implements Connection {
   }
 
   /** Con `identity` risponde con il suono, altrimenti con un QR. */
-  static async guest(offer: Signal, events: LinkEvents, identity?: Identity, isLong = false): Promise<Link> {
+  static async guest(offer: Signal, events: LinkEvents, identity?: Identity): Promise<Link> {
     const link = new Link(events, offer.reply, identity?.certificate)
     link.session = offer.session
     link.pc.addEventListener('datachannel', e => link.use(e.channel))
     await link.pc.setRemoteDescription(offer.description)
-    await (identity ? link.prepareToSpeak(offer, identity, isLong) : link.describe())
+    await (identity ? link.prepareToSpeak(offer, identity) : link.describe())
     return link
   }
 
@@ -112,17 +112,15 @@ export class Link implements Connection {
   }
 
   /** La risposta corta usa la password concordata. Se il browser non permette di sceglierla, quella lunga porta la sua. */
-  private async prepareToSpeak(offer: Signal, { certificate: _, print }: Identity, isLong: boolean) {
+  private async prepareToSpeak(offer: Signal, { print }: Identity) {
     const agreed = await agreedCredentials(offer.description.sdp!, print)
     const answer = await this.pc.createAnswer()
-    if (!isLong) {
-      try {
-        await this.pc.setLocalDescription({ type: 'answer', sdp: withCredentials(answer.sdp!, agreed) })
-      } catch (error) {
-        log(`Password concordata rifiutata: ${error}`)
-      }
+    try {
+      await this.pc.setLocalDescription({ type: 'answer', sdp: withCredentials(answer.sdp!, agreed) })
+    } catch (error) {
+      log(`Password concordata rifiutata: ${error}`)
+      await this.pc.setLocalDescription(answer)
     }
-    if (this.pc.signalingState !== 'stable') await this.pc.setLocalDescription(answer)
     const own = credentialsOf(this.pc.localDescription!.sdp)
     const isAgreed = own.pwd === agreed.pwd && own.ufrag === agreed.ufrag
     this.spoken = speak(this.session, print, isAgreed ? undefined : own)

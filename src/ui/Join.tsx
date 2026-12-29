@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Arrival, TRIES, type ArrivalState, type Trip } from '../net/arrival'
+import { Arrival, TRIES, type ArrivalState } from '../net/arrival'
 import type { Link } from '../net/link'
 import { unlockAudio } from '../net/sound'
 import { Icon } from './Icon'
 import { Button, Screen } from './parts'
 import { Permissions } from './Permissions'
 import { QR } from './QR'
-import './link.css'
 
 /** Chi entra: inquadra, suona, è dentro. */
-export function Join(props: { isLong?: boolean; onLink(link: Link, trip: Trip): void; onBack(): void }) {
+export function Join(props: { onLink(link: Link): void; onBack(): void }) {
   const [state, setState] = useState<ArrivalState>({ step: 'aim' })
   const video = useRef<HTMLVideoElement>(null)
   const arrival = useRef<Arrival>(null)
@@ -19,13 +18,12 @@ export function Join(props: { isLong?: boolean; onLink(link: Link, trip: Trip): 
   useEffect(() => {
     const current = (arrival.current = new Arrival({
       video: video.current!,
-      isLong: props.isLong,
       onState: setState,
-      onLink: (link, trip) => linked.current(link, trip),
+      onLink: link => linked.current(link),
     }))
     void current.aim()
     return () => current.stop()
-  }, [props.isLong])
+  }, [])
 
   // I telefoni lasciano suonare la pagina solo dopo un tocco.
   const aim = () => (unlockAudio(), void arrival.current?.aim())

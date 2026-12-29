@@ -19,10 +19,9 @@ test('il QR dice quale suono usare, e che comincia chi ospita', () => {
   expect(decode(invite('scan'))).toMatchObject({ kind: 'offer', reply: 'scan' })
 })
 
-test('i QR della v1 non cambiano', () => {
-  expect(invite('qr')[0]).toBe(0x30)
-  expect(invite('whistle')[0]).toBe(0x31)
-  expect(decode(invite('qr'))!.description.sdp).toContain('a=setup:actpass')
+test('un QR di una versione precedente viene ignorato', () => {
+  const [header, ...rest] = invite('droid')
+  expect(decode([header - 16, ...rest])).toBeNull()
 })
 
 test('i due telefoni concordano le stesse credenziali, diverse per ogni persona', async () => {

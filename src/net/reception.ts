@@ -30,21 +30,32 @@ export interface ReceptionState {
   problem: Problem | null
 }
 
-interface Options {
-  video: HTMLVideoElement
-  onState(state: ReceptionState): void
-  onLink(link: Link): void
-  /** Di solito è a caso, e diverso dal precedente. */
-  chooseSound?(previous?: SoundName): SoundName
+export const CLOSED: ReceptionState = {
+  code: null,
+  mic: 'off',
+  isCovered: false,
+  isScanning: false,
+  misses: 0,
+  isStale: false,
+  problem: null,
 }
 
+interface Options {
+  video: HTMLVideoElement
+  /** Comincia già con "due QR". */
+  isScanning?: boolean
+  onState(state: ReceptionState): void
+  onLink(link: Link): void
+}
+
+/** A caso, ma diverso dal precedente. */
 const randomSound = (previous?: SoundName): SoundName => {
   const others = SOUND_NAMES.filter(name => name !== previous)
   return others[Math.floor(Math.random() * others.length)]
 }
 
 export class Reception {
-  private state: ReceptionState = { code: null, mic: 'off', isCovered: false, isScanning: false, misses: 0, isStale: false, problem: null }
+  private state: ReceptionState
   private isStopped = false
   private microphone?: Microphone
   private readonly scanner: Scanner
@@ -52,6 +63,8 @@ export class Reception {
   /** L'invito mostrato adesso. */
   private link?: Link
   private sound?: SoundName
+  /** L'ultimo invito letto da un QR: quel QR resta davanti alla fotocamera ancora per un po'. */
+  private readSession?: Link['session']
   /** Inviti già usati, che si stanno collegando. */
   private readonly entering = new Set<Link>()
   /** Microfono o fotocamera accesi. */
@@ -63,6 +76,7 @@ export class Reception {
   private heardSeconds = 0
 
   constructor(private readonly options: Options) {
+    this.state = { ...CLOSED, isScanning: !!options.isScanning }
     this.scanner = new Scanner(options.video, text => void this.read(text), text => log(`Lettore QR: ${text}`))
   }
 
@@ -87,11 +101,6 @@ export class Reception {
     await this.open()
   }
 
-  /** Un QR nuovo al posto di quello mostrato. */
-  async change() {
-    if (this.isOpen) await this.invite()
-  }
-
   /** Quanta parte del tempo serve a questo telefono per ascoltare. */
   get effort(): string {
     return this.heardSeconds ? `${Math.round(this.busy / this.heardSeconds / 10)}%` : '–'
@@ -103,13 +112,13 @@ export class Reception {
   }
 
   /** Accende microfono o fotocamera, poi prepara un invito: il browser rivela l'indirizzo locale solo dopo un permesso. */
-  private async open() {
+  async open() {
     const turn = ++this.turn
     this.closeSenses()
     this.set({ code: null, mic: 'off', isCovered: false, problem: null })
     const { isScanning } = this.state
     try {
-      if (isScanning) log(`Fotocamera attiva, ${await this.scanner.start('environment')}`)
+      if (isScanning) log(`Fotocamera attiva, ${await this.scanner.start()}`)
       else {
         const microphone = (this.microphone = new Microphone())
         await microphone.start(samples => this.hear(samples))
@@ -141,7 +150,7 @@ export class Reception {
     const old = this.link
     this.link = undefined
     old?.close()
-    const sound = (this.options.chooseSound ?? randomSound)(this.sound)
+    const sound = randomSound(this.sound)
     this.sound = sound
     let link: Link
     try {
@@ -194,9 +203,9 @@ export class Reception {
     const { link } = this
     const bytes = fromBase45(text)
     const answer = decode(bytes)
-    if (!link || answer?.kind !== 'answer') return
+    if (!link || answer?.kind !== 'answer' || answer.session === this.readSession) return
     if (answer.session !== link.session) return this.set({ isStale: true })
-    this.link = undefined // altre letture dello stesso QR non contano
+    this.readSession = answer.session
     log('QR di risposta letto')
     await this.admit(link, () => link.accept(bytes))
   }

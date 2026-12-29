@@ -4,11 +4,8 @@
 import { SOUND_NAMES, type SoundName } from './sounds/sounds.ts'
 
 export type Kind = 'offer' | 'answer'
-/**
- * Come chi ospita vuole ricevere la risposta: con uno dei quattro suoni, o inquadrando il QR di chi entra ('scan').
- * 'qr' e 'whistle' sono quelli della v1: faccia a faccia e fischi.
- */
-export type Reply = 'qr' | 'whistle' | 'scan' | SoundName
+/** Come chi ospita vuole ricevere la risposta: con uno dei quattro suoni, o inquadrando il QR di chi entra ('scan'). */
+export type Reply = 'scan' | SoundName
 
 export interface Signal {
   kind: Kind
@@ -26,18 +23,13 @@ interface Address {
   port: number
 }
 
-const VERSION = 3
+const VERSION = 4
 /** Nel primo byte, dopo la versione. */
 const HEADERS: { kind: Kind; reply: Reply }[] = [
-  { kind: 'offer', reply: 'qr' },
-  { kind: 'offer', reply: 'whistle' },
-  { kind: 'answer', reply: 'qr' },
   { kind: 'offer', reply: 'scan' },
   { kind: 'answer', reply: 'scan' },
   ...SOUND_NAMES.map(reply => ({ kind: 'offer' as const, reply })),
 ]
-/** Nella v2 a cominciare è sempre chi ospita, dopo aver scelto chi entra: due persone con lo stesso QR non si disturbano. */
-const isHostFirst = (reply: Reply) => reply !== 'qr' && reply !== 'whistle'
 const SESSION_BYTES = 2
 const MAX_ADDRESSES = 3
 const SIZE: Record<AddressKind, number> = { ipv4: 4, ipv6: 16, mdns: 16 }
@@ -108,24 +100,14 @@ export function encode(description: RTCSessionDescription, session: string, repl
   const fingerprint = unhex(field(sdp, /^a=fingerprint:sha-256 (\S+)/im).replaceAll(':', ''))
   const addresses = localAddresses(sdp)
   if (kind === 'offer' && addresses.length === 0) throw new Error('Il telefono non ha indirizzi di rete utilizzabili')
-  const answers = kind === 'answer' && reply === 'whistle' ? 'qr' : reply
   const bytes = [
-    VERSION * 16 + HEADERS.findIndex(h => h.kind === kind && h.reply === answers),
+    VERSION * 16 + HEADERS.findIndex(h => h.kind === kind && h.reply === reply),
     ...(kind === 'answer' ? unhex(session) : []), // nell'offerta si ricava dall'impronta
     ...fingerprint,
     ...packCredentials(field(sdp, /^a=ice-ufrag:(\S+)/m), field(sdp, /^a=ice-pwd:(\S+)/m)),
     ...addresses.flatMap(a => [KINDS.indexOf(a.kind), ...a.bytes, a.port >> 8, a.port & 255]),
   ]
   return { bytes, addresses: addresses.map(a => a.kind) }
-}
-
-/**
- * La risposta senza indirizzi, per farla stare in un fischio breve: l'host ricava l'indirizzo dai pacchetti che riceve.
- * Restituisce null se il browser usa credenziali più lunghe del previsto.
- */
-export function shorten(answer: number[]): number[] | null {
-  const fixed = 1 + SESSION_BYTES + 32
-  return answer[fixed] === 0 ? answer.slice(0, fixed + 1 + 21) : null
 }
 
 /** Restituisce null se i dati non sono un codice di questo gioco. */
@@ -156,7 +138,8 @@ export function decode(bytes: number[] | null): Signal | null {
       addresses.push({ kind: type, bytes: raw, port: hi * 256 + lo })
     }
     const lines = addresses.map(a => ({ host: formatAddress(a), port: a.port }))
-    const setup = isHostFirst(reply) ? (kind === 'offer' ? 'active' : 'passive') : kind === 'offer' ? 'actpass' : 'active'
+    // A cominciare è sempre chi ospita, dopo aver scelto chi entra: due persone con lo stesso QR non si disturbano.
+    const setup = kind === 'offer' ? 'active' : 'passive'
     const sdp = buildSdp({ setup, ufrag, pwd, fingerprint, hosts: lines })
     return {
       kind,

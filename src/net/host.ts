@@ -6,7 +6,7 @@ import { log } from './log'
 import { Table, type Me, type Move, type ToGuest } from './table'
 
 const SAVED = 'partita'
-const SAVE_VERSION = 1
+const SAVE_VERSION = 2
 /** Il tempo di far partire l'ultimo messaggio prima di chiudere. */
 const GOODBYE_MS = 500
 
@@ -128,8 +128,8 @@ export class HostTable extends Table {
     let action: Action
     // Ricostruita campo per campo: da fuori arrivano solo queste mosse, e sempre a nome di chi le manda.
     if (type === 'play') action = { type, by, cards: cards as WhiteCard[] }
-    else if (type === 'choose') action = { type, by, choice: choice as number }
-    else if (type === 'next') action = { type, by }
+    else if (type === 'open' || type === 'choose') action = { type, by, choice: choice as number }
+    else if (type === 'begin' || type === 'reveal' || type === 'close') action = { type, by }
     else return
     const error = this.attempt(action)
     if (error) this.tell(link, { type: 'refused', text: error })

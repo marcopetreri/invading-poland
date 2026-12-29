@@ -70,6 +70,11 @@ const everyonePlays = (all: Seat[]) => {
   for (const seat of all)
     if (seat.view!.players.find(p => p.id === seat.view!.me)!.isWaiting) seat.move({ type: 'play', cards: [seat.view!.hand[0]] })
 }
+const begin = (all: Seat[]) => judgeOf(all).move({ type: 'begin' })
+const readAll = (all: Seat[]) => {
+  const judge = judgeOf(all)
+  judge.view!.answers.forEach((_, choice) => (judge.move({ type: 'open', choice }), judge.move({ type: 'reveal' })))
+}
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
@@ -80,10 +85,13 @@ test('una partita intera passa dai collegamenti fino alla vittoria', () => {
   r.host.start()
   const all = seats(r)
   for (let round = 0; round < 20 && r.host.view.phase !== 'over'; round++) {
+    expect(all.map(s => s.view!.phase)).toEqual(Array(4).fill('announce'))
+    begin(all)
     everyonePlays(all)
     expect(all.map(s => s.view!.phase)).toEqual(Array(4).fill('judge'))
+    readAll(all)
     judgeOf(all).move({ type: 'choose', choice: 0 })
-    if (r.host.view.phase === 'result') judgeOf(all).move({ type: 'next' })
+    judgeOf(all).move({ type: 'close' })
   }
   expect(all.map(s => s.view!.phase)).toEqual(Array(4).fill('over'))
   expect(new Set(all.map(s => s.view!.winner)).size).toBe(1)
@@ -92,12 +100,13 @@ test('una partita intera passa dai collegamenti fino alla vittoria', () => {
 test('a ogni telefono arrivano solo la propria mano e nessun identificativo segreto', () => {
   const r = room()
   r.host.start()
+  begin(seats(r))
   everyonePlays(seats(r))
   r.players.forEach(({ far, guest }, i) => {
     const sent = JSON.stringify(far.received)
     expect(sent).not.toContain('segreto')
     for (const other of seats(r)) if (other !== guest) for (const card of other.view!.hand) expect(sent, `ospite ${i}`).not.toContain(card)
-    for (const message of far.received) if (message.view.phase === 'judge') for (const answer of message.view.answers) expect(answer.player).toBeNull()
+    for (const message of far.received) if (message.view.phase === 'judge') for (const answer of message.view.answers) expect(answer).toEqual({ cards: null, isShown: false, player: null })
   })
 })
 
@@ -110,6 +119,7 @@ test('un ospite non può agire a nome di altri né usare i comandi di chi ospita
   expect(JSON.stringify(r.host.view)).toBe(before)
 
   r.host.start()
+  begin(seats(r))
   const seat = r.players.find(p => p.guest.view!.players.find(x => x.id === p.guest.view!.me)!.isWaiting)!
   const otherId = r.host.view.players.find(p => p.isWaiting && p.id !== seat.guest.view!.me)!.id
   seat.far.send({ type: 'play', by: otherId, cards: [seat.guest.view!.hand[0]] })
@@ -131,6 +141,7 @@ test('una mossa non valida avvisa solo chi l’ha fatta', () => {
 test('chi ricarica la pagina ritrova le sue carte, anche prima che cada il vecchio collegamento', () => {
   const r = room()
   r.host.start()
+  begin(seats(r))
   const { guest, near } = r.players[0]
   const again = new GuestTable({ key: 'segreto-0', name: 'Altro nome' })
   connect(r.host, again)
@@ -160,6 +171,7 @@ test('silenzio e caduta segnano il giocatore come assente, il ritorno lo recuper
 test('la partita riprende dopo una ricarica di chi ospita', () => {
   const r = room()
   r.host.start()
+  begin(seats(r))
   const hands = r.players.map(p => p.guest.view!.hand)
   const resumed = HostTable.resume(r.store)!
   expect(resumed.view.hand).toEqual(r.host.view.hand)
