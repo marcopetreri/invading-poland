@@ -86,11 +86,11 @@ Fuori dalla v1: gioco a distanza, partite pubbliche, chat, timer, carte personal
 
 ## Previsto per la v2
 
-I punti da 1 a 9 si definiscono insieme, uno alla volta e in quest'ordine. Il codice di un punto parte solo quando non ha più domande aperte.
+I punti da 1 a 8 si definiscono insieme, uno alla volta e in quest'ordine. Il codice di un punto parte solo quando non ha più domande aperte.
 
 Definiti i punti che toccano le schermate (da 1 a 8), si preparano i mockup con i flussi e le animazioni, da provare sul telefono e rivedere insieme passo per passo. Il codice del gioco parte dopo.
 
-**Revisione dei mockup:** approvati Home, Stanza, Entrare, Rispondere, Giudicare e Ascoltare. Da rivedere Vincitore e Imprevisti.
+**Revisione dei mockup:** visti tutti gli otto passi: Home, Stanza, Entrare, Rispondere, Giudicare, Ascoltare, Vincitore e Imprevisti.
 
 ### 1. Il vincitore diventa giudice
 
@@ -104,7 +104,7 @@ Definiti i punti che toccano le schermate (da 1 a 8), si preparano i mockup con 
 Casi particolari:
 - **Turno annullato:** tutti vedono un avviso con il motivo e il nuovo giudice. Le carte bianche giocate tornano in mano a chi le aveva giocate. Succede solo se chi ospita salta o toglie il giudice, oppure tutti quelli che dovevano rispondere.
 - **Pesca del nuovo giudice:** serve dopo un turno annullato o se il vincitore è scollegato o uscito. È a caso tra i giocatori collegati, escluso chi era giudice nel turno appena finito.
-- **Giudice che non risponde:** chi ospita può chiudere il turno al suo posto o far pescare un altro giudice, così la partita non si blocca.
+- **Giudice che non risponde:** chi ospita può far pescare un altro giudice. Se ha già scelto e non chiude il turno, chi ospita può chiuderlo al suo posto. Così la partita non si blocca.
 - **Prima partita:** il primo giudice è a caso.
 - **"Gioca ancora":** il primo giudice è chi ha vinto la partita precedente.
 
@@ -222,17 +222,19 @@ Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/s
 - Se frase e risposta superano insieme i 100 caratteri, ne pesca altre: in 6 secondi non si leggerebbero. Vale solo per la Home, e conta solo la lunghezza: nessuna carta è esclusa per il contenuto.
 - Si ferma mentre si scrive il nome. Con "Riduci movimento" diventa una dissolvenza.
 
-### 9. Gioco con i dati mobili
+### Già in lista
+
+- **Passaggio volontario dell'host:** prima di uscire, l'host tocca "Passa la partita" e la invia a un altro giocatore, che diventa il nuovo host. Tutti ripetono il gesto con lui.
+
+## Previsto per la v3
+
+### Gioco con i dati mobili
 
 **Da capire.** Senza Wi-Fi il collegamento diretto non funziona, e la prova con l'hotspot non è riuscita. Le strade possibili:
 - **Postino pubblico (MQTT):** nessun account e un solo QR uguale per tutti, senza fischi. È un servizio gratuito di prova, senza garanzie.
 - **Postino nostro (per esempio Cloudflare):** serve un account con piano gratuito, più un piccolo programma da pubblicare.
 - **TURN:** mantiene il collegamento attuale, ma richiede un account e credenziali temporanee.
 - **Solo STUN:** nessun account, ma può fallire proprio tra due telefoni sui dati mobili.
-
-### Già in lista
-
-- **Passaggio volontario dell'host:** prima di uscire, l'host tocca "Passa la partita" e la invia a un altro giocatore, che diventa il nuovo host. Tutti ripetono il gesto con lui.
 
 ## Implementazione
 
