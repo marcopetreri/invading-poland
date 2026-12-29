@@ -211,9 +211,13 @@ Il codice di prova dei quattro suoni è in [`prototypes/sounds`](../prototypes/s
 
 ### 8. Carta nera animata nella schermata iniziale
 
-**Deciso:** ogni 10 secondi la carta mostra una frase e una risposta prese a caso, con animazioni accattivanti ma non complicate.
+**Definito.** Ogni 6 secondi la carta mostra una frase e una risposta prese a caso, con un'animazione semplice.
 
-**Da definire:** come entrano frase e risposta; come trattare le frasi lunghe e quelle da due o più risposte.
+1. La carta nera si gira e mostra la frase con lo spazio vuoto.
+2. Dopo circa 1,5 secondi la risposta compare nello spazio, e resta fino alla fine del giro. Se le risposte sono due o tre, compaiono insieme.
+
+- Se frase e risposta superano insieme i 100 caratteri, ne pesca altre: in 6 secondi non si leggerebbero. Vale solo per la Home, e conta solo la lunghezza: nessuna carta è esclusa per il contenuto.
+- Si ferma mentre si scrive il nome. Con "Riduci movimento" diventa una dissolvenza.
 
 ### 9. Gioco con i dati mobili
 
